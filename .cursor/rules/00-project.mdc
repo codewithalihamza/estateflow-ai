@@ -1,0 +1,20 @@
+---
+description: Global architecture and development standards for EstateFlow AI
+alwaysApply: true
+---
+
+# EstateFlow AI
+
+- Use TypeScript throughout the monorepo.
+- Follow the established monorepo architecture.
+- Frontend: Next.js App Router.
+- Backend: NestJS modular architecture.
+- Database: Supabase PostgreSQL with Prisma.
+- Shared validation and contracts: Zod.
+- MCP tools must call approved backend services.
+- Keep controllers thin and business logic in services.
+- Never duplicate shared types.
+- Prefer simple, maintainable solutions suitable for a 3-day MVP.
+- Do not introduce libraries without a clear reason.
+- Never invent business records or claim tests passed without running them.
+- Every feature must include appropriate error handling and tests.

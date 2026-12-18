@@ -1,0 +1,17 @@
+---
+description: Supabase PostgreSQL and Prisma conventions
+globs: '**/*.{prisma,sql,ts}'
+alwaysApply: false
+---
+
+- Supabase PostgreSQL is the source of truth.
+- Prisma owns application schema and migrations.
+- Use explicit relations, foreign keys and indexes.
+- Use enums for stable workflow states.
+- Use JSONB only for flexible draft payloads.
+- Use transactions for permanent record creation.
+- Add unique constraints to prevent duplicate processing.
+- Enable RLS on tables exposed through Supabase Data API.
+- Never expose Supabase secret keys to the browser.
+- Backend must enforce authorization independently because privileged database credentials can bypass RLS.
+- Never edit production schema manually without a migration.

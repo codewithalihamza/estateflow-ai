@@ -1,0 +1,16 @@
+---
+description: Testing and quality requirements
+alwaysApply: true
+---
+
+- Add unit tests for business services.
+- Add API integration tests for critical workflows.
+- Test all six departments.
+- Test English and Roman Urdu.
+- Test incomplete and conflicting messages.
+- Test prompt injection resistance.
+- Test unauthorized approvals.
+- Test duplicate approval requests.
+- Test file upload validation.
+- Run lint, typecheck, build and tests before declaring completion.
+- Report actual test results; never fabricate results.
