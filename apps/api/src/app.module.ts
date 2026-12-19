@@ -17,13 +17,22 @@ import { InboxProcessorService } from './inbox/inbox.processor';
 import { InboxService } from './inbox/inbox.service';
 import { LookupController } from './lookup.controller';
 import { LookupService } from './lookup.service';
+import { McpLookupGuard } from './mcp/mcp-lookup.guard';
+import { McpToolsController } from './mcp/mcp-tools.controller';
 
 @Module({
   imports: [],
-  controllers: [AppController, LookupController, InboxController, FilesController],
+  controllers: [
+    AppController,
+    LookupController,
+    McpToolsController,
+    InboxController,
+    FilesController,
+  ],
   providers: [
     AppService,
     LookupService,
+    McpLookupGuard,
     StaffContextService,
     DraftApprovalService,
     InboxStorageService,

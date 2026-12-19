@@ -6,41 +6,37 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
-import { DEPARTMENT_LABELS, departments } from '@estateflow/contracts';
 
+import { EstateflowApiClient } from './api-client.js';
 import { env } from './env.js';
+import {
+  callRegisteredTool,
+  formatToolResult,
+  listRegisteredTools,
+} from './tools.js';
+
+const apiClient = new EstateflowApiClient();
 
 const server = new Server(
-  { name: env.MCP_SERVER_NAME, version: '0.0.0' },
-  { capabilities: { tools: {} } },
+  { name: env.MCP_SERVER_NAME, version: '0.1.0' },
+  {
+    capabilities: {
+      tools: {},
+    },
+  },
 );
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
-  tools: [
-    {
-      name: 'list_departments',
-      description:
-        'List EstateFlow AI routing departments for inbound real-estate communications.',
-      inputSchema: {
-        type: 'object',
-        properties: {},
-        additionalProperties: false,
-      },
-    },
-  ],
+  tools: listRegisteredTools(),
 }));
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
-  if (request.params.name !== 'list_departments') {
-    return {
-      content: [{ type: 'text', text: `Unknown tool: ${request.params.name}` }],
-      isError: true,
-    };
-  }
-
-  const lines = departments.map((id) => `- ${DEPARTMENT_LABELS[id]} (\`${id}\`)`);
+  const { name, arguments: args } = request.params;
+  const result = await callRegisteredTool(apiClient, name, args);
+  const text = formatToolResult(result);
   return {
-    content: [{ type: 'text', text: ['EstateFlow departments:', ...lines].join('\n') }],
+    content: [{ type: 'text', text }],
+    isError: result.isError,
   };
 });
 

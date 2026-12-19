@@ -10,7 +10,7 @@ import { apiEnv } from '../env';
 import { ONE_INBOX_SYSTEM_PROMPT } from './agent-prompt';
 import { formatUntrustedInboundUserTurn } from './inbound-content';
 import { BusinessToolsService } from './business-tools.service';
-import { READONLY_BUSINESS_TOOL_DECLARATIONS } from './business-tool-definitions';
+import { READONLY_BUSINESS_TOOL_DECLARATIONS } from '@estateflow/contracts';
 
 const MAX_TOOL_TURNS = 8;
 

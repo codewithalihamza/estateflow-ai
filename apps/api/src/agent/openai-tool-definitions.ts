@@ -1,6 +1,6 @@
 import type OpenAI from 'openai';
 
-import { READONLY_BUSINESS_TOOL_DECLARATIONS } from './business-tool-definitions';
+import { READONLY_BUSINESS_TOOL_DECLARATIONS } from '@estateflow/contracts';
 
 export const READONLY_BUSINESS_TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] =
   READONLY_BUSINESS_TOOL_DECLARATIONS.map((tool) => ({

@@ -73,6 +73,55 @@ pnpm --filter @estateflow/mcp build
 pnpm --filter @estateflow/mcp start
 ```
 
+### MCP business lookups
+
+The MCP server exposes **read-only** tools that proxy to the NestJS `BusinessToolsService` (same logic as the One Inbox agent). No approval or write tools are registered.
+
+| Tool | Purpose |
+|------|---------|
+| `search_plot` | Search plots by partial code |
+| `get_plot_details` | Plot, owner, customer, dealer summaries |
+| `get_owner` | Owner by UUID |
+| `search_dealer` | Dealer search |
+| `get_installment_dues` | Outstanding installments |
+| `get_payment_history` | Recorded payments |
+| `list_departments` | Six routing departments (local) |
+
+**Auth:** Set `MCP_LOOKUP_API_KEY` (min 16 chars) on **both** the API and MCP process. In non-production, if unset, both apps use `local-dev-mcp-lookup-key`. The MCP client sends `x-mcp-api-key` on `POST /mcp/tools/:tool`.
+
+**Environment** (root `.env`):
+
+```bash
+ESTATEFLOW_API_URL=http://localhost:3001
+MCP_LOOKUP_API_KEY=local-dev-mcp-lookup-key
+```
+
+**Demo** (API running, DB seeded):
+
+```bash
+pnpm --filter @estateflow/mcp demo
+```
+
+**Cursor MCP config** (example — adjust path):
+
+```json
+{
+  "mcpServers": {
+    "estateflow": {
+      "command": "pnpm",
+      "args": ["--filter", "@estateflow/mcp", "start"],
+      "cwd": "/path/to/estateflow-ai",
+      "env": {
+        "ESTATEFLOW_API_URL": "http://localhost:3001",
+        "MCP_LOOKUP_API_KEY": "local-dev-mcp-lookup-key"
+      }
+    }
+  }
+}
+```
+
+Use the MCP inspector or Cursor chat to call tools (e.g. `search_plot` with `{ "query": "A-118" }`, then `get_plot_details` with `{ "plotCode": "A-118" }`).
+
 ## Environment variables
 
 Copy `.env.example` to `.env` at the repo root. Each app validates its own variables with Zod (`apps/*/src/env.ts`). Shared names are documented in `.env.example`.

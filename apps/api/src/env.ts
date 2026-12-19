@@ -32,6 +32,8 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  /** Shared secret for read-only MCP → API business lookups (never expose to browsers). */
+  MCP_LOOKUP_API_KEY: z.string().min(16).optional(),
 });
 
 export const env = envSchema.parse({
@@ -53,7 +55,13 @@ export const env = envSchema.parse({
   SUPABASE_INBOX_BUCKET: process.env.SUPABASE_INBOX_BUCKET,
   SUPABASE_SIGNED_URL_TTL_SECONDS: process.env.SUPABASE_SIGNED_URL_TTL_SECONDS,
   MEDIA_USE_FIXTURE: process.env.MEDIA_USE_FIXTURE,
+  MCP_LOOKUP_API_KEY: process.env.MCP_LOOKUP_API_KEY,
 });
 
+const parsed = env;
+if (!parsed.MCP_LOOKUP_API_KEY && parsed.NODE_ENV !== 'production') {
+  parsed.MCP_LOOKUP_API_KEY = 'local-dev-mcp-lookup-key';
+}
+
 /** API runtime config (also used by inbox uploads and file URLs). */
-export const apiEnv = env;
+export const apiEnv = parsed;
