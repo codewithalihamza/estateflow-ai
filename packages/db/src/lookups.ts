@@ -123,6 +123,104 @@ export async function lookupDealerById(dealerId: string): Promise<DealerLookupRe
 }
 
 /** Outstanding dues = installments in pending or overdue status for a plot. */
+export type PlotSearchResult = {
+  found: boolean;
+  plots: { id: string; code: string; sizeMarla: string }[];
+};
+
+export type DealerSearchResult = {
+  found: boolean;
+  dealers: { id: string; name: string; phone: string | null; agency: string | null }[];
+};
+
+export type PaymentHistoryResult = {
+  found: boolean;
+  plotCode?: string;
+  payments: {
+    id: string;
+    amount: string;
+    paidAt: string;
+    reference: string | null;
+    installmentSequenceNo: number | null;
+  }[];
+};
+
+export async function searchPlotsByQuery(query: string, limit = 5): Promise<PlotSearchResult> {
+  const plots = await prisma.plot.findMany({
+    where: {
+      code: { contains: query, mode: 'insensitive' },
+    },
+    select: { id: true, code: true, sizeMarla: true },
+    orderBy: { code: 'asc' },
+    take: limit,
+  });
+
+  if (!plots.length) {
+    return { found: false, plots: [] };
+  }
+
+  return {
+    found: true,
+    plots: plots.map((p) => ({
+      id: p.id,
+      code: p.code,
+      sizeMarla: decimalToString(p.sizeMarla),
+    })),
+  };
+}
+
+export async function searchDealersByQuery(query: string, limit = 5): Promise<DealerSearchResult> {
+  const dealers = await prisma.dealer.findMany({
+    where: {
+      OR: [
+        { name: { contains: query, mode: 'insensitive' } },
+        { agency: { contains: query, mode: 'insensitive' } },
+      ],
+    },
+    select: { id: true, name: true, phone: true, agency: true },
+    orderBy: { name: 'asc' },
+    take: limit,
+  });
+
+  if (!dealers.length) {
+    return { found: false, dealers: [] };
+  }
+
+  return { found: true, dealers };
+}
+
+export async function lookupPaymentHistoryByPlotCode(
+  plotCode: string,
+): Promise<PaymentHistoryResult> {
+  const plot = await prisma.plot.findUnique({
+    where: { code: plotCode },
+    select: { id: true, code: true },
+  });
+
+  if (!plot) {
+    return { found: false, payments: [] };
+  }
+
+  const payments = await prisma.payment.findMany({
+    where: { plotId: plot.id },
+    include: { installment: { select: { sequenceNo: true } } },
+    orderBy: { paidAt: 'desc' },
+    take: 20,
+  });
+
+  return {
+    found: true,
+    plotCode: plot.code,
+    payments: payments.map((p) => ({
+      id: p.id,
+      amount: decimalToString(p.amount),
+      paidAt: p.paidAt.toISOString(),
+      reference: p.reference,
+      installmentSequenceNo: p.installment?.sequenceNo ?? null,
+    })),
+  };
+}
+
 export async function lookupDuesByPlotCode(plotCode: string): Promise<DuesLookupResult> {
   const plot = await prisma.plot.findUnique({
     where: { code: plotCode },

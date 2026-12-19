@@ -12,6 +12,12 @@ const envSchema = z.object({
     .string()
     .uuid()
     .default('22222222-2222-4222-8222-222222222201'),
+  OPENAI_API_KEY: z.string().optional(),
+  OPENAI_MODEL: z.string().default('gpt-4o-mini'),
+  AGENT_USE_OPENAI: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 });
 
 export const env = envSchema.parse({
@@ -22,6 +28,9 @@ export const env = envSchema.parse({
   API_PUBLIC_URL: process.env.API_PUBLIC_URL,
   UPLOAD_DIR: process.env.UPLOAD_DIR,
   DEFAULT_STAFF_USER_ID: process.env.DEFAULT_STAFF_USER_ID,
+  OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+  OPENAI_MODEL: process.env.OPENAI_MODEL,
+  AGENT_USE_OPENAI: process.env.AGENT_USE_OPENAI,
 });
 
 /** API runtime config (also used by inbox uploads and file URLs). */

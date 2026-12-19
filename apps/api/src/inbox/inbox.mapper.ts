@@ -51,6 +51,26 @@ export function mapAttachment(
   };
 }
 
+function mergeDraftExtracted(value: unknown): Record<string, unknown> {
+  const base =
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  const structured = base.structuredRecord;
+  if (
+    structured &&
+    typeof structured === 'object' &&
+    !Array.isArray(structured) &&
+    'data' in structured
+  ) {
+    return {
+      ...base,
+      ...(structured as { data?: Record<string, unknown> }).data,
+    };
+  }
+  return base;
+}
+
 function buildClassification(
   row: MessageWithRelations,
   department?: Department,
@@ -95,7 +115,7 @@ export function mapInboxDetail(
           id: row.draftRecord.id,
           department: draftDept ?? 'finance',
           summary: preview(row.rawText, 240),
-          extracted: (row.draftRecord.extracted ?? {}) as Record<string, unknown>,
+          extracted: mergeDraftExtracted(row.draftRecord.extracted),
           extractionConfidence: row.draftRecord.extractionConfidence,
           missingFields: Array.isArray(row.draftRecord.missingFields)
             ? (row.draftRecord.missingFields as string[])

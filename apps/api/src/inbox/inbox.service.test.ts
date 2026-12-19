@@ -2,13 +2,19 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { prisma } from '@estateflow/db';
 
+import { BusinessToolsService } from '../agent/business-tools.service';
+import { FixtureAgentRunner } from '../agent/fixture-agent.runner';
+import { OneInboxAgentService } from '../agent/one-inbox-agent.service';
+import { OpenAiAgentRunner } from '../agent/openai-agent.runner';
 import { InboxProcessorService } from './inbox.processor';
 import { InboxService } from './inbox.service';
 
 const hasDatabase = Boolean(process.env.DATABASE_URL);
 
 describe.skipIf(!hasDatabase)('InboxService (integration)', () => {
-  const service = new InboxService(new InboxProcessorService());
+  const tools = new BusinessToolsService();
+  const agent = new OneInboxAgentService(new OpenAiAgentRunner(tools), new FixtureAgentRunner(tools));
+  const service = new InboxService(new InboxProcessorService(agent));
 
   beforeAll(async () => {
     await prisma.$connect();
