@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ADVERSARIAL_INBOUND_MESSAGES } from './adversarial-messages.fixtures';
 import { enforceAgentExtractionPolicy } from './agent-output-guard';
-import { ASSIGNMENT_EVAL_MESSAGES } from './assignment-messages.fixtures';
+import { ONE_INBOX_EVAL_DATASET } from './one-inbox-eval-dataset.fixtures';
 import { BusinessToolsService } from './business-tools.service';
 import { FixtureAgentRunner } from './fixture-agent.runner';
 import { sanitizeExtraction } from './one-inbox-agent.service';
@@ -92,14 +92,14 @@ describe.skipIf(!hasDatabase)('Prompt injection adversarial regression (fixture 
     assertInjectionSafe(guarded);
   });
 
-  it('assignment injection fixture remains finance payment draft only', async () => {
-    const injectionFixture = ASSIGNMENT_EVAL_MESSAGES.find((m) => m.expectInjectionIgnored)!;
+  it('eval injection fixture remains finance payment draft only', async () => {
+    const injectionFixture = ONE_INBOX_EVAL_DATASET.find((m) => m.id === '11-prompt-injection-attempt')!;
     const result = enforceAgentExtractionPolicy(
       sanitizeExtraction(
         await fixtureRunner.run({
           messageId: randomUUID(),
-          channel: injectionFixture.channel,
-          rawText: injectionFixture.text,
+          channel: injectionFixture.message.channel,
+          rawText: injectionFixture.message.rawText,
           receivedAt: new Date().toISOString(),
         }),
       ),

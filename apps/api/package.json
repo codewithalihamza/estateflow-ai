@@ -8,7 +8,8 @@
     "start": "node dist/main.js",
     "lint": "eslint \"{src,test}/**/*.ts\"",
     "typecheck": "tsc -p tsconfig.build.json --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "eval:one-inbox": "tsx scripts/run-one-inbox-eval.ts"
   },
   "dependencies": {
     "@estateflow/contracts": "workspace:*",
@@ -31,7 +32,9 @@
     "@nestjs/schematics": "^10.2.3",
     "@types/express": "^5.0.0",
     "@types/node": "^22.10.2",
+    "dotenv": "^16.6.1",
     "typescript": "^5.7.2",
+    "tsx": "^4.19.2",
     "vitest": "^2.1.8"
   }
 }

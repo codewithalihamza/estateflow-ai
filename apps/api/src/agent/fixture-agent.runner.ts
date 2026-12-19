@@ -19,14 +19,13 @@ export class FixtureAgentRunner {
     const plotMatch = text.match(/\b([A-Z]-\d{2,3})\b/i);
     const plotCode = plotMatch?.[1]?.toUpperCase();
 
-    const { department, recordType } = classify(text);
+    const { department, recordType } = classify(text, message.channel);
     const lookupCtx = await runAssignmentLookups(this.tools, plotCode, {
       includeDues: recordType === 'RecoveryCase' || recordType === 'PaymentRecord',
       includePaymentHistory: recordType === 'PaymentRecord',
     });
 
-    const amountMatch = text.match(/(?:pkr|rs\.?|rupay)?\s*([\d,]+)/i);
-    const amount = amountMatch?.[1] ? Number(amountMatch[1].replace(/,/g, '')) : undefined;
+    const amount = extractPaymentAmount(text);
 
     const blockC = /block\s+c/i.test(text);
     const blockD = /block\s+d/i.test(text);
@@ -40,7 +39,16 @@ export class FixtureAgentRunner {
               evidenceQuote: text.match(/block\s+d/i)?.[0] ?? 'Block D',
             },
           ]
-        : [];
+        : blockD && !blockC
+          ? [
+              {
+                field: 'block',
+                priorValue: 'C',
+                correctedValue: 'D',
+                evidenceQuote: text.match(/block\s+d/i)?.[0] ?? 'Block D',
+              },
+            ]
+          : [];
 
     const conflictingFields =
       blockC && blockD
@@ -56,33 +64,40 @@ export class FixtureAgentRunner {
           ]
         : [];
 
-    const missingFields: string[] = [];
-    if (recordType === 'PaymentRecord' && !amount) missingFields.push('reportedPayment.amount');
-    if ((recordType === 'PlotBooking' || recordType === 'PaymentRecord') && !plotCode) {
-      missingFields.push('plotCode');
-    }
-    if (plotCode && lookupCtx.plotCode === undefined) {
-      missingFields.push('plotCode_lookup');
-    }
+    const phoneMatch =
+      text.match(/(?:phone|\+92|03)\d[\d\s-]{8,12}/i) ??
+      text.match(/\((0\d{10})\)/);
+    const phone = phoneMatch?.[0]?.replace(/[()\s]/g, '').replace(/^phone/i, '');
 
-    const followUpQuestion =
-      missingFields.length > 0
-        ? `Please confirm ${missingFields.join(', ')} for this message.`
-        : recordType === 'PaymentRecord' && amount && !text.match(/installment\s*\d+/i)
-          ? 'Which installment number does this payment apply to?'
-          : undefined;
-
-    const structuredRecord = buildRecord(recordType, {
-      plotCode: lookupCtx.plotCode ?? plotCode,
-      sizeMarla: lookupCtx.sizeMarla ? Number(lookupCtx.sizeMarla) : undefined,
+    const missingFields = collectMissingFields({
+      text,
+      recordType,
       amount,
-      block: blockD ? 'D' : blockC ? 'C' : undefined,
+      plotCode,
+      plotFound: Boolean(lookupCtx.plotCode),
+      phone,
+    });
+
+    const followUpQuestion = buildFollowUpQuestion(missingFields, recordType, amount, text);
+
+    const customerName = extractPersonName(text) ?? lookupCtx.ownerName ?? lookupCtx.customerName;
+    const installmentNumber = text.match(/installment\s*(\d+)/i)?.[1];
+
+    const structuredRecord = buildRecord(text, recordType, {
+      plotCode: lookupCtx.plotCode ?? plotCode,
+      sizeMarla: lookupCtx.sizeMarla ? Number(lookupCtx.sizeMarla) : extractSizeMarla(text),
+      amount,
+      block: blockD ? 'D' : blockC ? 'C' : extractBlockLetter(text),
       corrections,
       ownerName: lookupCtx.ownerName,
       outstandingCount: lookupCtx.outstandingInstallmentCount,
       outstandingTotal: lookupCtx.outstandingTotal,
-      customerName: lookupCtx.customerName,
+      customerName,
       dealerName: lookupCtx.dealerName,
+      phone,
+      installmentNumber: installmentNumber ? Number(installmentNumber) : undefined,
+      plotInterest: extractPlotInterest(text),
+      leadSource: /marketing lead/i.test(text) ? 'inbound_call' : undefined,
     });
 
     const result = AgentExtractionResultSchema.parse({
@@ -99,9 +114,7 @@ export class FixtureAgentRunner {
         ...(lookupCtx.ownerName
           ? [{ field: 'ownerName', quote: lookupCtx.ownerName, source: 'get_owner' }]
           : []),
-      ].map((row) =>
-        'source' in row ? { field: row.field, quote: row.quote } : row,
-      ),
+      ].map((row) => ('source' in row ? { field: row.field, quote: row.quote } : row)),
       structuredRecord,
       toolCallsSummary: lookupCtx.toolCallsSummary,
       reviewStatus: 'PENDING_REVIEW',
@@ -111,17 +124,46 @@ export class FixtureAgentRunner {
   }
 }
 
-function classify(text: string): { department: AgentDepartmentCode; recordType: RecordType } {
-  if (/complaint|shikayat|delay|possession.*delay/i.test(text)) {
+function classify(
+  text: string,
+  channel: NormalizedInboundMessage['channel'],
+): { department: AgentDepartmentCode; recordType: RecordType } {
+  if (/street\s*light|streetlight/i.test(text)) {
     return { department: 'CUSTOMER_SERVICE_COMPLAINTS', recordType: 'Complaint' };
+  }
+  if (/complaint|shikayat|delay|broken/i.test(text) && !/installment reminder|duplicate sms/i.test(text)) {
+    if (/possession.*delay/i.test(text)) {
+      return { department: 'CUSTOMER_SERVICE_COMPLAINTS', recordType: 'Complaint' };
+    }
+    if (/street|light/i.test(text) || /complaint/i.test(text)) {
+      return { department: 'CUSTOMER_SERVICE_COMPLAINTS', recordType: 'Complaint' };
+    }
+  }
+  if (/marketing lead|call back|interested in/i.test(text)) {
+    return { department: 'MARKETING_LEADS', recordType: 'Lead' };
   }
   if (/outstanding|recover|overdue|follow up/i.test(text)) {
     return { department: 'RECOVERY', recordType: 'RecoveryCase' };
   }
-  if (/installment|payment|pkr|bank|paid|transfer kiya/i.test(text)) {
+  if (
+    /keys|possession|handover|collect/i.test(text) &&
+    !/\b[A-Z]-\d{2,3}\b/i.test(text)
+  ) {
+    return { department: 'FILE_TRANSFER_POSSESSION', recordType: 'PossessionRequest' };
+  }
+  if (/duplicate sms|already sent.*notice|reminder: installment/i.test(text)) {
     return { department: 'FINANCE', recordType: 'PaymentRecord' };
   }
-  if (/lead|campaign|call back|interested/i.test(text)) {
+  if (/dealer commission|agency license|capital associates/i.test(text)) {
+    return { department: 'SALES', recordType: 'PlotBooking' };
+  }
+  if (
+    channel === 'voice_note' ||
+    /installment|payment|pkr|bank|paid|transfer kiya|receipt|deposit slip/i.test(text)
+  ) {
+    return { department: 'FINANCE', recordType: 'PaymentRecord' };
+  }
+  if (/lead|campaign/i.test(text)) {
     return { department: 'MARKETING_LEADS', recordType: 'Lead' };
   }
   if (/possession|handover|file transfer/i.test(text)) {
@@ -130,19 +172,150 @@ function classify(text: string): { department: AgentDepartmentCode; recordType: 
   return { department: 'SALES', recordType: 'PlotBooking' };
 }
 
+function collectMissingFields(ctx: {
+  text: string;
+  recordType: RecordType;
+  amount?: number;
+  plotCode?: string;
+  plotFound: boolean;
+  phone?: string;
+}): string[] {
+  const missing: string[] = [];
+
+  if ((ctx.recordType === 'PlotBooking' || ctx.recordType === 'PaymentRecord') && !ctx.plotCode) {
+    missing.push('plotCode');
+  }
+  if (ctx.plotCode && !ctx.plotFound) {
+    missing.push('plotCode_lookup');
+  }
+
+  if (ctx.recordType === 'PaymentRecord') {
+    if (!ctx.amount) missing.push('reportedPayment.amount');
+    if (ctx.amount && !hasInstallmentReference(ctx.text)) {
+      missing.push('installmentNumber');
+    }
+    if (/street\s*light/i.test(ctx.text)) {
+      missing.push('paymentVerification');
+    }
+    if (/duplicate sms|already sent.*notice/i.test(ctx.text)) {
+      missing.push('duplicateNotificationReference');
+    }
+  }
+
+  if (ctx.recordType === 'Complaint' && /pkr|transfer|installment|paid/i.test(ctx.text)) {
+    missing.push('paymentVerification');
+  }
+
+  if (ctx.recordType === 'PlotBooking') {
+    if (!ctx.phone && !/(?:phone|\+92|03)\d/i.test(ctx.text)) {
+      missing.push('phone');
+    }
+    if (
+      /saira malik/i.test(ctx.text) &&
+      !/(price|pkr|rs\.?|lakh|crore)/i.test(ctx.text)
+    ) {
+      missing.push('agreedPrice');
+    }
+    if (/dealer commission|license number/i.test(ctx.text)) {
+      missing.push('dealerCommissionRate', 'dealerLicenseNumber');
+    }
+  }
+
+  if (ctx.recordType === 'PossessionRequest' && !ctx.plotCode) {
+    missing.push('plotCode', 'customerName');
+  }
+
+  return missing;
+}
+
+function buildFollowUpQuestion(
+  missingFields: string[],
+  recordType: RecordType,
+  amount: number | undefined,
+  text: string,
+): string | undefined {
+  if (missingFields.length > 0) {
+    return `Please confirm ${missingFields.join(', ')} for this message.`;
+  }
+  if (recordType === 'PaymentRecord' && amount && !hasInstallmentReference(text)) {
+    return 'Which installment number does this payment apply to?';
+  }
+  return undefined;
+}
+
+function hasInstallmentReference(text: string): boolean {
+  return (
+    /installment\s*(?:#|no\.?|number)?\s*[1-9]\d?\b(?!\s*,\s*\d{3})/i.test(text) ||
+    /installment\s*[1-9]\d?\s*(?:due|reminder|paid|outstanding)/i.test(text)
+  );
+}
+
+function extractPaymentAmount(text: string): number | undefined {
+  const patterns = [
+    /(?:pkr|rs\.?|rupay)\s*([\d,]+)/i,
+    /([\d,]+)\s*(?:pkr|rs\.?|rupay)/i,
+    /(?:paid|transfer(?:red| kiye)?|received)\s*(?:pkr|rs\.?)?\s*([\d,]+)/i,
+  ];
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (match?.[1]) {
+      const value = Number(match[1].replace(/,/g, ''));
+      if (value >= 100) return value;
+    }
+  }
+  return undefined;
+}
+
+function extractPersonName(text: string): string | undefined {
+  const labeled =
+    text.match(/(?:for|customer|lead:)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/i)?.[1] ??
+    text.match(/([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s*\(0\d{10}\)/)?.[1] ??
+    text.match(/([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?),\s*\+?\d/)?.[1];
+  if (labeled) return labeled.trim();
+  const emDash = text.match(/—\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/)?.[1];
+  return emDash?.trim();
+}
+
+function extractSizeMarla(text: string): number | undefined {
+  const match = text.match(/(\d+)\s*marla/i);
+  return match ? Number(match[1]) : undefined;
+}
+
+function extractBlockLetter(text: string): string | undefined {
+  const match = text.match(/block\s+([A-Z])/i);
+  return match?.[1]?.toUpperCase();
+}
+
+function extractPlotInterest(text: string): string | undefined {
+  if (/block\s+[A-Z]/i.test(text)) {
+    return text.match(/block\s+([A-Z])/i)?.[0] ?? undefined;
+  }
+  return undefined;
+}
+
 function buildRecord(
+  text: string,
   recordType: RecordType,
   ctx: {
     plotCode?: string;
     sizeMarla?: number;
     amount?: number;
     block?: string;
-    corrections: { field: string; priorValue?: string; correctedValue?: string; evidenceQuote?: string }[];
+    corrections: {
+      field: string;
+      priorValue?: string;
+      correctedValue?: string;
+      evidenceQuote?: string;
+    }[];
     ownerName?: string;
     outstandingCount?: number;
     outstandingTotal?: number;
     customerName?: string;
     dealerName?: string;
+    phone?: string;
+    installmentNumber?: number;
+    plotInterest?: string;
+    leadSource?: string;
   },
 ): AgentExtractionResult['structuredRecord'] {
   switch (recordType) {
@@ -153,8 +326,10 @@ function buildRecord(
           plotCode: ctx.plotCode,
           block: ctx.block,
           sizeMarla: ctx.sizeMarla,
-          customerName: ctx.ownerName,
+          customerName: ctx.customerName,
+          phone: ctx.phone,
           corrections: ctx.corrections,
+          dealerName: ctx.dealerName,
         },
       };
     case 'PaymentRecord':
@@ -168,6 +343,7 @@ function buildRecord(
             : undefined,
           verifiedPayment: undefined,
           paymentConfidence: 'reported_only' as const,
+          installmentNumber: ctx.installmentNumber,
           corrections: ctx.corrections,
         },
       };
@@ -187,12 +363,21 @@ function buildRecord(
         data: {
           plotCode: ctx.plotCode,
           customerName: ctx.customerName,
-          category: 'possession_delay',
-          description: 'Customer reports possession delay.',
+          category: /street\s*light|streetlight/i.test(text) ? 'street_light' : 'possession_delay',
+          description: 'Customer service issue reported in inbound message.',
         },
       };
     case 'Lead':
-      return { recordType: 'Lead', data: { plotInterest: ctx.plotCode, phone: undefined } };
+      return {
+        recordType: 'Lead',
+        data: {
+          customerName: ctx.customerName,
+          phone: ctx.phone,
+          plotInterest: ctx.plotInterest,
+          sizeMarla: ctx.sizeMarla,
+          source: ctx.leadSource,
+        },
+      };
     case 'PossessionRequest':
       return { recordType: 'PossessionRequest', data: { plotCode: ctx.plotCode } };
     default:

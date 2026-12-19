@@ -37,6 +37,7 @@ export const PlotBookingSchema = z.object({
   sizeMarla: z.number().positive().optional(),
   customerName: z.string().optional(),
   phone: z.string().optional(),
+  dealerName: z.string().optional(),
   corrections: z.array(fieldCorrectionSchema).default([]),
 });
 

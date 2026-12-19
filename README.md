@@ -141,6 +141,29 @@ Lookup API (after seed): `GET /lookups/plots/A-118`, `GET /lookups/dues/plot/B-1
 - Project references: root `tsconfig.json`
 - Import shared types only from `@estateflow/contracts` — do not duplicate interfaces in apps.
 
+## One Inbox evaluation (12-case dataset)
+
+Dataset: `apps/api/src/agent/one-inbox-eval-dataset.fixtures.ts` (five assignment originals + seven additional scenarios).
+
+Run against seeded Supabase data with the deterministic fixture-runner pipeline (default) and write a markdown report:
+
+```bash
+pnpm --filter @estateflow/api eval:one-inbox
+# report: apps/api/eval-reports/one-inbox-eval-latest.md
+```
+
+Use live Gemini/OpenAI instead of the fixture-runner (requires API keys; results need manual review):
+
+```bash
+EVAL_USE_LIVE_LLM=true pnpm --filter @estateflow/api eval:one-inbox
+```
+
+Vitest (loads root `.env`, needs `DATABASE_URL`):
+
+```bash
+pnpm --filter @estateflow/api exec vitest run src/agent/one-inbox-eval.test.ts
+```
+
 ## Verify the workspace
 
 ```bash
