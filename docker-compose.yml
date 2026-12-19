@@ -1,0 +1,95 @@
+# One Inbox — local demo via Docker (database: your hosted Supabase PostgreSQL).
+# Secrets: copy docker-compose.env.example → .env (never commit .env).
+
+name: estateflow-one-inbox
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    ports:
+      - "${API_PORT:-3001}:3001"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      API_HOST: 0.0.0.0
+      API_PORT: 3001
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3001}
+      AGENT_USE_GEMINI: ${AGENT_USE_GEMINI:-false}
+      AGENT_USE_OPENAI: ${AGENT_USE_OPENAI:-false}
+    volumes:
+      - api-uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3001/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001}
+        NEXT_PUBLIC_STAFF_USER_ID: ${NEXT_PUBLIC_STAFF_USER_ID:-22222222-2222-4222-8222-222222222201}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: 3000
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+
+  mcp:
+    build:
+      context: .
+      dockerfile: apps/mcp/Dockerfile
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      ESTATEFLOW_API_URL: http://api:3001
+      MCP_LOOKUP_API_KEY: ${MCP_LOOKUP_API_KEY:-local-dev-mcp-lookup-key}
+    depends_on:
+      api:
+        condition: service_healthy
+    stdin_open: true
+    tty: true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://api:3001/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+    restart: unless-stopped
+
+  migrate:
+    profiles: ["setup"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.migrate
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      DIRECT_URL: ${DIRECT_URL}
+    restart: "no"
+
+volumes:
+  api-uploads:

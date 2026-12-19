@@ -25,6 +25,7 @@ Intelligent real-estate inbox: text, voice notes, images, bank SMS, and email ar
 
 - **Node.js** 20+
 - **pnpm** 9+ (`corepack enable` then `corepack prepare pnpm@9.15.2 --activate`)
+- **Docker** (optional) — [docs/docker.md](docs/docker.md) for Compose-based local demo
 
 ## Setup
 
@@ -34,6 +35,21 @@ pnpm install
 cp .env.example .env
 # Edit .env if needed
 ```
+
+### Docker Compose (hosted Supabase)
+
+```bash
+cp docker-compose.env.example .env   # if you have not created .env yet
+# Set DATABASE_URL and DIRECT_URL to your Supabase project
+
+docker compose --profile setup run --rm migrate
+docker compose up -d --build
+
+curl http://localhost:3001/health
+# Web UI: http://localhost:3000
+```
+
+Details: [docs/docker.md](docs/docker.md).
 
 Build shared contracts (required before running apps that import `@estateflow/contracts`):
 

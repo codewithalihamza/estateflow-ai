@@ -1,0 +1,25 @@
+# syntax=docker/dockerfile:1
+# Applies Prisma migrations and seed to your hosted Supabase database.
+
+FROM node:20-bookworm-slim
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+RUN corepack enable && corepack prepare pnpm@9.15.2 --activate
+
+WORKDIR /app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json tsconfig.json ./
+COPY packages/db/package.json ./packages/db/
+COPY packages/contracts/package.json ./packages/contracts/
+
+RUN pnpm install --frozen-lockfile --filter @estateflow/db...
+
+COPY packages/db ./packages/db
+COPY packages/contracts ./packages/contracts
+
+RUN pnpm --filter @estateflow/contracts build \
+  && pnpm --filter @estateflow/db build
+
+CMD ["sh", "-c", "pnpm --filter @estateflow/db db:migrate && pnpm --filter @estateflow/db db:seed"]

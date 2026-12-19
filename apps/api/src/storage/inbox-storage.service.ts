@@ -19,8 +19,8 @@ export class InboxStorageService {
   private readonly supabase: SupabaseClient | null;
 
   constructor() {
-    if (apiEnv.SUPABASE_URL && apiEnv.SUPABASE_SERVICE_ROLE_KEY) {
-      this.supabase = createClient(apiEnv.SUPABASE_URL, apiEnv.SUPABASE_SERVICE_ROLE_KEY, {
+    if (apiEnv.SUPABASE_URL && apiEnv.supabaseServerKey) {
+      this.supabase = createClient(apiEnv.SUPABASE_URL, apiEnv.supabaseServerKey, {
         auth: { persistSession: false, autoRefreshToken: false },
       });
     } else {
