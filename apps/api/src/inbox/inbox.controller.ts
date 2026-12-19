@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   Patch,
   Post,
@@ -46,17 +47,46 @@ export class InboxController {
   }
 
   @Patch(':id/draft')
-  updateDraft(@Param('id') id: string, @Body() body: { extracted?: Record<string, unknown> }) {
-    return this.inboxService.updateDraftExtracted(id, body.extracted ?? {});
+  updateDraft(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+  ) {
+    return this.inboxService.updateDraftExtracted(id, body, headers);
+  }
+
+  @Patch(':id/draft/department')
+  changeDepartment(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+  ) {
+    return this.inboxService.changeDraftDepartment(id, body, headers);
+  }
+
+  @Post(':id/clarification')
+  requestClarification(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+  ) {
+    return this.inboxService.requestClarification(id, body, headers);
   }
 
   @Post(':id/approve')
-  approve(@Param('id') id: string) {
-    return this.inboxService.approve(id);
+  approve(
+    @Param('id') id: string,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+  ) {
+    return this.inboxService.approve(id, headers);
   }
 
   @Post(':id/reject')
-  reject(@Param('id') id: string) {
-    return this.inboxService.reject(id);
+  reject(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+  ) {
+    return this.inboxService.reject(id, body, headers);
   }
 }

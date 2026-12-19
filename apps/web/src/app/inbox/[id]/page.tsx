@@ -6,8 +6,8 @@ import { DraftReviewPanel } from '@/components/inbox/DraftReviewPanel';
 import { fetchInboxMessage } from '@/lib/api';
 import {
   CHANNEL_LABELS,
-  DRAFT_STATUS_LABELS,
   PROCESSING_LABELS,
+  WORKFLOW_STATUS_LABELS,
   departmentLabel,
 } from '@/lib/labels';
 
@@ -25,9 +25,11 @@ export default async function InboxDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  const reviewBadge = message.draftStatus
-    ? DRAFT_STATUS_LABELS[message.draftStatus]
-    : PROCESSING_LABELS[message.processingStatus];
+  const workflowBadge = message.draft?.workflowStatus
+    ? WORKFLOW_STATUS_LABELS[message.draft.workflowStatus]
+  : message.processingStatus === 'processing' || message.processingStatus === 'received'
+      ? WORKFLOW_STATUS_LABELS.PROCESSING
+      : PROCESSING_LABELS[message.processingStatus];
 
   return (
     <>
@@ -40,19 +42,21 @@ export default async function InboxDetailPage({ params }: PageProps) {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
             <span className="badge badge-channel">{CHANNEL_LABELS[message.channel]}</span>
             <span className="badge badge-processing">{PROCESSING_LABELS[message.processingStatus]}</span>
-            {message.draftStatus ? (
-              <span
-                className={`badge ${
-                  message.draftStatus === 'approved'
-                    ? 'badge-approved'
-                    : message.draftStatus === 'rejected'
-                      ? 'badge-rejected'
-                      : 'badge-pending'
-                }`}
-              >
-                {reviewBadge}
-              </span>
-            ) : null}
+            <span
+              className={`badge ${
+                message.draft?.workflowStatus === 'APPROVED'
+                  ? 'badge-approved'
+                  : message.draft?.workflowStatus === 'REJECTED'
+                    ? 'badge-rejected'
+                    : message.draft?.workflowStatus === 'NEEDS_CLARIFICATION'
+                      ? 'badge-pending'
+                      : message.draft?.workflowStatus === 'PENDING_REVIEW'
+                        ? 'badge-pending'
+                        : 'badge-processing'
+              }`}
+            >
+              {workflowBadge}
+            </span>
           </div>
 
           <ul className="meta-list">

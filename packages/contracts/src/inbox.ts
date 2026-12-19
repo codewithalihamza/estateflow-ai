@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
+import { RecordTypeSchema } from './agent/records';
 import { DepartmentSchema } from './departments';
+import { ReviewWorkflowStatusSchema } from './draft-workflow';
 
 export const InboundChannelSchema = z.enum([
   'text',
@@ -59,11 +61,25 @@ export const InboxMessageDetailSchema = InboundMessageSchema.extend({
     .object({
       id: z.string().uuid(),
       department: DepartmentSchema,
+      recordType: RecordTypeSchema,
       summary: z.string(),
+      /** Flattened field map for quick display (from structuredRecord.data). */
       extracted: z.record(z.unknown()),
+      structuredRecord: z.record(z.unknown()),
       extractionConfidence: z.number().min(0).max(1).nullable(),
       missingFields: z.array(z.string()),
+      conflictingFields: z.array(
+        z.object({
+          field: z.string(),
+          values: z.array(z.string()),
+          evidence: z.array(z.string()).default([]),
+        }),
+      ),
+      evidence: z.array(z.object({ field: z.string(), quote: z.string() })),
+      businessLookups: z.array(z.record(z.unknown())),
+      toolCallsSummary: z.array(z.string()),
       clarificationQuestions: z.array(z.string()),
+      workflowStatus: ReviewWorkflowStatusSchema,
       status: DraftStatusSchema,
       createdAt: z.string().datetime(),
     })

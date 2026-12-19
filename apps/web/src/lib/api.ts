@@ -2,15 +2,27 @@ import {
   CreateTextMessageBodySchema,
   InboxDetailResponseSchema,
   InboxListResponseSchema,
+  StaffChangeDepartmentBodySchema,
+  StaffDraftPatchBodySchema,
+  StaffRejectDraftBodySchema,
+  StaffRequestClarificationBodySchema,
   type CreateTextMessageBody,
   type Department,
   type DraftStatus,
   type InboxMessageDetail,
+  type StaffDraftPatchBody,
 } from '@estateflow/contracts';
 
 import { env } from '@/env';
 
 const base = env.NEXT_PUBLIC_API_URL.replace(/\/$/, '');
+
+function staffHeaders(extra?: HeadersInit): HeadersInit {
+  return {
+    'X-Staff-User-Id': env.NEXT_PUBLIC_STAFF_USER_ID,
+    ...extra,
+  };
+}
 
 async function parseJson<T>(response: Response, schema: { parse: (data: unknown) => T }): Promise<T> {
   const data: unknown = await response.json().catch(() => ({}));
@@ -65,21 +77,50 @@ export async function uploadInboxFile(endpoint: 'image' | 'voice', file: File) {
   return parseJson(response, InboxDetailResponseSchema);
 }
 
-export async function updateDraftExtracted(messageId: string, extracted: Record<string, unknown>) {
+export async function updateDraftStructuredRecord(messageId: string, body: StaffDraftPatchBody) {
+  const payload = StaffDraftPatchBodySchema.parse(body);
   const response = await fetch(`${base}/inbox/${messageId}/draft`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ extracted }),
+    headers: staffHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload),
+  });
+  return parseJson(response, InboxDetailResponseSchema);
+}
+
+export async function changeDraftDepartment(messageId: string, department: Department) {
+  const body = StaffChangeDepartmentBodySchema.parse({ department });
+  const response = await fetch(`${base}/inbox/${messageId}/draft/department`, {
+    method: 'PATCH',
+    headers: staffHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body),
+  });
+  return parseJson(response, InboxDetailResponseSchema);
+}
+
+export async function requestDraftClarification(messageId: string, question: string) {
+  const body = StaffRequestClarificationBodySchema.parse({ question });
+  const response = await fetch(`${base}/inbox/${messageId}/clarification`, {
+    method: 'POST',
+    headers: staffHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body),
   });
   return parseJson(response, InboxDetailResponseSchema);
 }
 
 export async function approveMessage(messageId: string) {
-  const response = await fetch(`${base}/inbox/${messageId}/approve`, { method: 'POST' });
+  const response = await fetch(`${base}/inbox/${messageId}/approve`, {
+    method: 'POST',
+    headers: staffHeaders(),
+  });
   return parseJson(response, InboxDetailResponseSchema);
 }
 
-export async function rejectMessage(messageId: string) {
-  const response = await fetch(`${base}/inbox/${messageId}/reject`, { method: 'POST' });
+export async function rejectMessage(messageId: string, reason?: string) {
+  const body = StaffRejectDraftBodySchema.parse({ reason });
+  const response = await fetch(`${base}/inbox/${messageId}/reject`, {
+    method: 'POST',
+    headers: staffHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body),
+  });
   return parseJson(response, InboxDetailResponseSchema);
 }

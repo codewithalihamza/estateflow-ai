@@ -4,6 +4,7 @@ import { BusinessToolsService } from './business-tools.service';
 
 export type PlotLookupContext = {
   toolCallsSummary: string[];
+  businessLookups: { tool: string; status: string; summary: Record<string, unknown> }[];
   plotCode?: string;
   sizeMarla?: string;
   ownerId?: string;
@@ -25,7 +26,7 @@ export async function runAssignmentLookups(
   plotCode: string | undefined,
   options: { includeDues: boolean; includePaymentHistory: boolean },
 ): Promise<PlotLookupContext> {
-  const ctx: PlotLookupContext = { toolCallsSummary: [] };
+  const ctx: PlotLookupContext = { toolCallsSummary: [], businessLookups: [] };
   if (!plotCode) return ctx;
 
   await callTool(tools, 'search_plot', { query: plotCode, limit: 5 }, ctx);
@@ -92,5 +93,22 @@ async function callTool(
 ): Promise<BusinessToolResponse> {
   const response = await tools.execute(name, args);
   ctx.toolCallsSummary.push(name);
+  ctx.businessLookups.push({
+    tool: name,
+    status: response.status,
+    summary: summarizeToolResponse(response),
+  });
   return response;
+}
+
+function summarizeToolResponse(response: BusinessToolResponse): Record<string, unknown> {
+  if (response.status !== 'OK') {
+    return {
+      message: response.message,
+      issues: 'issues' in response ? response.issues : [],
+    };
+  }
+  return typeof response.data === 'object' && response.data !== null
+    ? (response.data as Record<string, unknown>)
+    : { data: response.data };
 }

@@ -3,6 +3,10 @@ import {
   InboxDetailResponseSchema,
   InboxListQuerySchema,
   InboxListResponseSchema,
+  StaffChangeDepartmentBodySchema,
+  StaffDraftPatchBodySchema,
+  StaffRejectDraftBodySchema,
+  StaffRequestClarificationBodySchema,
   type Department,
 } from '@estateflow/contracts';
 import { prisma } from '@estateflow/db';
@@ -17,8 +21,11 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
+import { StaffContextService } from '../auth/staff-context.service';
 import { apiEnv } from '../env';
-import { mapInboundListItem, mapInboxDetail } from './inbox.mapper';
+import { DraftApprovalService } from './draft-approval.service';
+import { loadDraftPayload, mergePayloadUpdate, normalizeDraftForApproval } from './draft-payload';
+import { mapInboundListItem, mapInboxDetail, parseDepartmentSlug } from './inbox.mapper';
 import { InboxProcessorService } from './inbox.processor';
 
 const messageInclude = {
@@ -39,7 +46,11 @@ const ALLOWED_UPLOADS: Record<string, 'image' | 'audio'> = {
 
 @Injectable()
 export class InboxService {
-  constructor(private readonly processor: InboxProcessorService) {}
+  constructor(
+    private readonly processor: InboxProcessorService,
+    private readonly staffContext: StaffContextService,
+    private readonly draftApproval: DraftApprovalService,
+  ) {}
 
   private apiPublicUrl() {
     return apiEnv.API_PUBLIC_URL;
@@ -147,70 +158,221 @@ export class InboxService {
     return this.getMessage(row.id);
   }
 
-  async updateDraftExtracted(messageId: string, extracted: Record<string, unknown>) {
-    const draft = await prisma.draftRecord.findUnique({ where: { inboxMessageId: messageId } });
+  private async requirePendingDraft(messageId: string, headers: Record<string, string | string[] | undefined>) {
+    const staff = await this.staffContext.resolve(headers);
+    const draft = await prisma.draftRecord.findUnique({
+      where: { inboxMessageId: messageId },
+      include: { department: true },
+    });
     if (!draft) throw new NotFoundException('Draft not found');
     if (draft.status !== 'pending_approval') {
-      throw new ConflictException('Only pending drafts can be edited');
+      throw new ConflictException('Only pending drafts can be modified');
     }
-    await prisma.draftRecord.update({
-      where: { id: draft.id },
-      data: { extracted: extracted as Prisma.InputJsonValue },
+    const dept = parseDepartmentSlug(draft.department.slug);
+    if (!dept) throw new BadRequestException('Draft department invalid');
+    this.staffContext.assertCanReviewDraft(staff, dept);
+    return { draft, staff, department: dept };
+  }
+
+  async updateDraftExtracted(
+    messageId: string,
+    body: unknown,
+    headers: Record<string, string | string[] | undefined>,
+  ) {
+    const parsed = StaffDraftPatchBodySchema.parse(body);
+    const { draft, staff } = await this.requirePendingDraft(messageId, headers);
+    const merged = mergePayloadUpdate(draft.extracted, parsed);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.draftRecord.update({
+        where: { id: draft.id },
+        data: { extracted: merged as Prisma.InputJsonValue },
+      });
+      await tx.auditLog.create({
+        data: {
+          action: 'draft_edited',
+          entityType: 'draft_records',
+          entityId: draft.id,
+          userId: staff.id,
+          metadata: { inboxMessageId: messageId, recordType: merged.recordType },
+        },
+      });
     });
+
     return this.getMessage(messageId);
   }
 
-  async approve(messageId: string) {
-    const draft = await prisma.draftRecord.findUnique({ where: { inboxMessageId: messageId } });
-    if (!draft) throw new NotFoundException('Draft not found');
-    if (draft.status !== 'pending_approval') {
-      throw new ConflictException('Draft is not pending approval');
-    }
-    const staffId = apiEnv.DEFAULT_STAFF_USER_ID;
-    await prisma.draftRecord.update({
-      where: { id: draft.id },
-      data: {
-        status: 'approved',
-        approvedById: staffId,
-        approvedAt: new Date(),
-      },
+  async changeDraftDepartment(
+    messageId: string,
+    body: unknown,
+    headers: Record<string, string | string[] | undefined>,
+  ) {
+    const parsed = StaffChangeDepartmentBodySchema.parse(body);
+    const { draft, staff } = await this.requirePendingDraft(messageId, headers);
+
+    const departmentRow = await prisma.department.findUnique({ where: { slug: parsed.department } });
+    if (!departmentRow) throw new BadRequestException('Unknown department');
+
+    await prisma.$transaction(async (tx) => {
+      await tx.draftRecord.update({
+        where: { id: draft.id },
+        data: { departmentId: departmentRow.id },
+      });
+      await tx.inboxMessage.update({
+        where: { id: messageId },
+        data: { departmentId: departmentRow.id },
+      });
+      await tx.auditLog.create({
+        data: {
+          action: 'draft_department_changed',
+          entityType: 'draft_records',
+          entityId: draft.id,
+          userId: staff.id,
+          metadata: { inboxMessageId: messageId, department: parsed.department },
+        },
+      });
     });
-    await prisma.auditLog.create({
-      data: {
-        action: 'draft_approved',
-        entityType: 'draft_records',
-        entityId: draft.id,
-        userId: staffId,
-        metadata: { inboxMessageId: messageId },
-      },
-    });
+
     return this.getMessage(messageId);
   }
 
-  async reject(messageId: string) {
-    const draft = await prisma.draftRecord.findUnique({ where: { inboxMessageId: messageId } });
+  async requestClarification(
+    messageId: string,
+    body: unknown,
+    headers: Record<string, string | string[] | undefined>,
+  ) {
+    const parsed = StaffRequestClarificationBodySchema.parse(body);
+    const { draft, staff } = await this.requirePendingDraft(messageId, headers);
+    const existing = loadDraftPayload(draft.extracted);
+    const questions = Array.isArray(draft.clarificationQuestions)
+      ? [...(draft.clarificationQuestions as string[]), parsed.question]
+      : [parsed.question];
+
+    const extracted = existing
+      ? ({
+          ...existing,
+          staffClarificationRequested: true,
+          needsClarification: true,
+        } as Prisma.InputJsonValue)
+      : ({
+          ...(typeof draft.extracted === 'object' && draft.extracted ? draft.extracted : {}),
+          staffClarificationRequested: true,
+          needsClarification: true,
+        } as Prisma.InputJsonValue);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.draftRecord.update({
+        where: { id: draft.id },
+        data: {
+          clarificationQuestions: questions,
+          extracted,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          action: 'draft_clarification_requested',
+          entityType: 'draft_records',
+          entityId: draft.id,
+          userId: staff.id,
+          metadata: { inboxMessageId: messageId, question: parsed.question },
+        },
+      });
+    });
+
+    return this.getMessage(messageId);
+  }
+
+  async approve(
+    messageId: string,
+    headers: Record<string, string | string[] | undefined>,
+  ) {
+    const staff = await this.staffContext.resolve(headers);
+    const draft = await prisma.draftRecord.findUnique({
+      where: { inboxMessageId: messageId },
+      include: { department: true },
+    });
     if (!draft) throw new NotFoundException('Draft not found');
-    if (draft.status !== 'pending_approval') {
-      throw new ConflictException('Draft is not pending approval');
+
+    const dept = parseDepartmentSlug(draft.department.slug);
+    if (!dept) throw new BadRequestException('Draft department invalid');
+    this.staffContext.assertCanReviewDraft(staff, dept);
+
+    const payload = normalizeDraftForApproval(draft.extracted);
+    if (!payload) {
+      throw new BadRequestException('Draft is missing a valid structured record for approval');
     }
-    const staffId = apiEnv.DEFAULT_STAFF_USER_ID;
-    await prisma.draftRecord.update({
-      where: { id: draft.id },
-      data: {
-        status: 'rejected',
-        rejectedById: staffId,
-        rejectedAt: new Date(),
-      },
+
+    await prisma.$transaction(async (tx) => {
+      const updated = await tx.draftRecord.updateMany({
+        where: { id: draft.id, status: 'pending_approval' },
+        data: {
+          status: 'approved',
+          approvedById: staff.id,
+          approvedAt: new Date(),
+        },
+      });
+      if (updated.count !== 1) {
+        throw new ConflictException('Draft is not pending approval');
+      }
+
+      await this.draftApproval.commitApprovedRecord(tx, draft.id, payload, staff.id);
+
+      await tx.auditLog.create({
+        data: {
+          action: 'draft_approved',
+          entityType: 'draft_records',
+          entityId: draft.id,
+          userId: staff.id,
+          metadata: { inboxMessageId: messageId },
+        },
+      });
     });
-    await prisma.auditLog.create({
-      data: {
-        action: 'draft_rejected',
-        entityType: 'draft_records',
-        entityId: draft.id,
-        userId: staffId,
-        metadata: { inboxMessageId: messageId },
-      },
+
+    return this.getMessage(messageId);
+  }
+
+  async reject(
+    messageId: string,
+    body: unknown,
+    headers: Record<string, string | string[] | undefined>,
+  ) {
+    const parsed = StaffRejectDraftBodySchema.safeParse(body ?? {});
+    const reason = parsed.success ? parsed.data.reason : undefined;
+    const staff = await this.staffContext.resolve(headers);
+    const draft = await prisma.draftRecord.findUnique({
+      where: { inboxMessageId: messageId },
+      include: { department: true },
     });
+    if (!draft) throw new NotFoundException('Draft not found');
+
+    const dept = parseDepartmentSlug(draft.department.slug);
+    if (!dept) throw new BadRequestException('Draft department invalid');
+    this.staffContext.assertCanReviewDraft(staff, dept);
+
+    await prisma.$transaction(async (tx) => {
+      const updated = await tx.draftRecord.updateMany({
+        where: { id: draft.id, status: 'pending_approval' },
+        data: {
+          status: 'rejected',
+          rejectedById: staff.id,
+          rejectedAt: new Date(),
+        },
+      });
+      if (updated.count !== 1) {
+        throw new ConflictException('Draft is not pending approval');
+      }
+
+      await tx.auditLog.create({
+        data: {
+          action: 'draft_rejected',
+          entityType: 'draft_records',
+          entityId: draft.id,
+          userId: staff.id,
+          metadata: { inboxMessageId: messageId, reason: reason ?? null },
+        },
+      });
+    });
+
     return this.getMessage(messageId);
   }
 }

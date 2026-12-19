@@ -9,7 +9,10 @@ import type { Prisma } from '@prisma/client';
 import { Injectable, Logger } from '@nestjs/common';
 
 import { apiEnv } from '../env';
+import { runAssignmentLookups } from './agent-lookup-orchestrator';
+import { BusinessToolsService } from './business-tools.service';
 import { FixtureAgentRunner } from './fixture-agent.runner';
+import { GeminiAgentRunner } from './gemini-agent.runner';
 import { OpenAiAgentRunner } from './openai-agent.runner';
 
 @Injectable()
@@ -17,6 +20,8 @@ export class OneInboxAgentService {
   private readonly logger = new Logger(OneInboxAgentService.name);
 
   constructor(
+    private readonly tools: BusinessToolsService,
+    private readonly geminiRunner: GeminiAgentRunner,
     private readonly openAiRunner: OpenAiAgentRunner,
     private readonly fixtureRunner: FixtureAgentRunner,
   ) {}
@@ -58,14 +63,21 @@ export class OneInboxAgentService {
       return;
     }
 
+    const businessLookups = await this.resolveBusinessLookupsForMessage(
+      normalized,
+      extraction.recordType,
+    );
+
     const payload = {
       recordType: extraction.recordType,
       structuredRecord: extraction.structuredRecord,
       evidence: extraction.evidence,
       conflictingFields: extraction.conflictingFields,
       toolCallsSummary: extraction.toolCallsSummary,
+      businessLookups,
+      needsClarification: extraction.needsClarification,
       reviewStatus: extraction.reviewStatus,
-      agentModel: apiEnv.OPENAI_MODEL,
+      agentModel: this.activeAgentModel(),
     };
 
     await prisma.inboxMessage.update({
@@ -110,10 +122,36 @@ export class OneInboxAgentService {
   }
 
   async runAgent(normalized: NormalizedInboundMessage) {
+    if (this.geminiRunner.isConfigured() && apiEnv.AGENT_USE_GEMINI) {
+      return this.geminiRunner.run(normalized);
+    }
     if (this.openAiRunner.isConfigured() && apiEnv.AGENT_USE_OPENAI) {
       return this.openAiRunner.run(normalized);
     }
     return this.fixtureRunner.run(normalized);
+  }
+
+  private activeAgentModel() {
+    if (this.geminiRunner.isConfigured() && apiEnv.AGENT_USE_GEMINI) {
+      return apiEnv.GOOGLE_GENERATIVE_AI_MODEL;
+    }
+    if (this.openAiRunner.isConfigured() && apiEnv.AGENT_USE_OPENAI) {
+      return apiEnv.OPENAI_MODEL;
+    }
+    return 'fixture-runner';
+  }
+
+  private async resolveBusinessLookupsForMessage(
+    normalized: NormalizedInboundMessage,
+    recordType: AgentExtractionResult['recordType'],
+  ) {
+    const plotMatch = normalized.rawText.match(/\b([A-Z]-\d{2,3})\b/i);
+    const plotCode = plotMatch?.[1]?.toUpperCase();
+    const ctx = await runAssignmentLookups(this.tools, plotCode, {
+      includeDues: recordType === 'RecoveryCase' || recordType === 'PaymentRecord',
+      includePaymentHistory: recordType === 'PaymentRecord',
+    });
+    return ctx.businessLookups;
   }
 }
 

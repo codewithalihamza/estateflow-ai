@@ -5,7 +5,6 @@ import {
   type BusinessToolResponse,
 } from '@estateflow/contracts';
 import {
-  lookupDealerById,
   lookupDuesByPlotCode,
   lookupOwnerById,
   lookupPaymentHistoryByPlotCode,

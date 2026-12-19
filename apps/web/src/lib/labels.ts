@@ -4,6 +4,7 @@ import {
   type DraftStatus,
   type InboundChannel,
   type InboxProcessingStatus,
+  type ReviewWorkflowStatus,
 } from '@estateflow/contracts';
 
 export const CHANNEL_LABELS: Record<InboundChannel, string> = {
@@ -19,6 +20,14 @@ export const PROCESSING_LABELS: Record<InboxProcessingStatus, string> = {
   processing: 'Processing',
   draft_ready: 'Draft ready',
   archived: 'Archived',
+};
+
+export const WORKFLOW_STATUS_LABELS: Record<ReviewWorkflowStatus, string> = {
+  PROCESSING: 'Processing',
+  NEEDS_CLARIFICATION: 'Needs clarification',
+  PENDING_REVIEW: 'Pending review',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
 };
 
 export const DRAFT_STATUS_LABELS: Record<DraftStatus, string> = {

@@ -4,8 +4,11 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { BusinessToolsService } from './agent/business-tools.service';
 import { FixtureAgentRunner } from './agent/fixture-agent.runner';
+import { GeminiAgentRunner } from './agent/gemini-agent.runner';
 import { OneInboxAgentService } from './agent/one-inbox-agent.service';
 import { OpenAiAgentRunner } from './agent/openai-agent.runner';
+import { StaffContextService } from './auth/staff-context.service';
+import { DraftApprovalService } from './inbox/draft-approval.service';
 import { FilesController } from './files.controller';
 import { InboxController } from './inbox/inbox.controller';
 import { InboxProcessorService } from './inbox/inbox.processor';
@@ -19,10 +22,13 @@ import { LookupService } from './lookup.service';
   providers: [
     AppService,
     LookupService,
+    StaffContextService,
+    DraftApprovalService,
     InboxService,
     InboxProcessorService,
     BusinessToolsService,
     FixtureAgentRunner,
+    GeminiAgentRunner,
     OpenAiAgentRunner,
     OneInboxAgentService,
   ],

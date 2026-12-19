@@ -8,6 +8,7 @@ import { ASSIGNMENT_EVAL_MESSAGES } from './assignment-messages.fixtures';
 import { BusinessToolsService } from './business-tools.service';
 import { FixtureAgentRunner } from './fixture-agent.runner';
 import { OneInboxAgentService, sanitizeExtraction } from './one-inbox-agent.service';
+import { GeminiAgentRunner } from './gemini-agent.runner';
 import { OpenAiAgentRunner } from './openai-agent.runner';
 
 const hasDatabase = Boolean(process.env.DATABASE_URL);
@@ -15,7 +16,12 @@ const hasDatabase = Boolean(process.env.DATABASE_URL);
 describe('One Inbox agent (assignment fixtures)', () => {
   const tools = new BusinessToolsService();
   const fixtureRunner = new FixtureAgentRunner(tools);
-  const service = new OneInboxAgentService(new OpenAiAgentRunner(tools), fixtureRunner);
+  const service = new OneInboxAgentService(
+    tools,
+    new GeminiAgentRunner(tools),
+    new OpenAiAgentRunner(tools),
+    fixtureRunner,
+  );
 
   describe.skipIf(!hasDatabase)('deterministic fixture runner — five assignment messages', () => {
     beforeAll(async () => {

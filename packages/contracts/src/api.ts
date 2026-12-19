@@ -2,11 +2,24 @@ import { z } from 'zod';
 
 import { DepartmentSchema } from './departments';
 import {
+  StaffChangeDepartmentBodySchema,
+  StaffDraftPatchBodySchema,
+  StaffRejectDraftBodySchema,
+  StaffRequestClarificationBodySchema,
+} from './draft-workflow';
+import {
   CreateTextMessageBodySchema,
   InboundMessageSchema,
   InboxMessageDetailSchema,
   StaffDraftSchema,
 } from './inbox';
+
+export {
+  StaffChangeDepartmentBodySchema,
+  StaffDraftPatchBodySchema,
+  StaffRejectDraftBodySchema,
+  StaffRequestClarificationBodySchema,
+};
 
 export const HealthResponseSchema = z.object({
   status: z.literal('ok'),

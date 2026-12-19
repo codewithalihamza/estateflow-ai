@@ -2,6 +2,14 @@ import type { Attachment, Department, InboundMessage, InboxMessageDetail } from 
 import { DepartmentSchema } from '@estateflow/contracts';
 import type { DraftRecord, InboxMessage, InboxMessageStatus, InboundSourceType } from '@prisma/client';
 
+import {
+  flattenStructuredData,
+  inferRecordType,
+  legacyOrPayloadExtracted,
+  loadDraftPayload,
+  resolveDraftWorkflowStatus,
+} from './draft-payload';
+
 const preview = (text: string, max = 160) =>
   text.length <= max ? text : `${text.slice(0, max)}…`;
 
@@ -51,26 +59,6 @@ export function mapAttachment(
   };
 }
 
-function mergeDraftExtracted(value: unknown): Record<string, unknown> {
-  const base =
-    value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {};
-  const structured = base.structuredRecord;
-  if (
-    structured &&
-    typeof structured === 'object' &&
-    !Array.isArray(structured) &&
-    'data' in structured
-  ) {
-    return {
-      ...base,
-      ...(structured as { data?: Record<string, unknown> }).data,
-    };
-  }
-  return base;
-}
-
 function buildClassification(
   row: MessageWithRelations,
   department?: Department,
@@ -106,6 +94,14 @@ export function mapInboxDetail(
   const list = mapInboundListItem(row);
   const draftDept = parseDepartmentSlug(row.draftRecord?.department.slug);
 
+  const clarificationQuestions = row.draftRecord
+    ? Array.isArray(row.draftRecord.clarificationQuestions)
+      ? (row.draftRecord.clarificationQuestions as string[])
+      : []
+    : [];
+
+  const payload = row.draftRecord ? loadDraftPayload(row.draftRecord.extracted) : null;
+
   return {
     ...list,
     rawText: row.rawText,
@@ -114,18 +110,36 @@ export function mapInboxDetail(
       ? {
           id: row.draftRecord.id,
           department: draftDept ?? 'finance',
+          recordType: inferRecordType(payload, row.draftRecord.extracted),
           summary: preview(row.rawText, 240),
-          extracted: mergeDraftExtracted(row.draftRecord.extracted),
+          extracted: legacyOrPayloadExtracted(row.draftRecord.extracted),
+          structuredRecord: (payload?.structuredRecord ?? {
+            recordType: inferRecordType(payload, row.draftRecord.extracted),
+            data: flattenStructuredData(payload) || legacyOrPayloadExtracted(row.draftRecord.extracted),
+          }) as Record<string, unknown>,
           extractionConfidence: row.draftRecord.extractionConfidence,
           missingFields: Array.isArray(row.draftRecord.missingFields)
             ? (row.draftRecord.missingFields as string[])
             : [],
-          clarificationQuestions: Array.isArray(row.draftRecord.clarificationQuestions)
-            ? (row.draftRecord.clarificationQuestions as string[])
-            : [],
+          conflictingFields: payload?.conflictingFields ?? [],
+          evidence: payload?.evidence ?? [],
+          businessLookups: payload?.businessLookups ?? [],
+          toolCallsSummary: payload?.toolCallsSummary ?? [],
+          clarificationQuestions,
+          workflowStatus: resolveDraftWorkflowStatus({
+            messageStatus: row.status,
+            draftStatus: row.draftRecord.status,
+            payload,
+            clarificationQuestions,
+          }),
           status: row.draftRecord.status,
           createdAt: row.draftRecord.createdAt.toISOString(),
         }
       : undefined,
   };
+}
+
+/** @deprecated use legacyOrPayloadExtracted from draft-payload */
+export function mergeDraftExtracted(value: unknown): Record<string, unknown> {
+  return legacyOrPayloadExtracted(value);
 }

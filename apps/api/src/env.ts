@@ -18,6 +18,12 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
+  GOOGLE_GENERATIVE_AI_MODEL: z.string().default('gemini-2.0-flash'),
+  AGENT_USE_GEMINI: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
 });
 
 export const env = envSchema.parse({
@@ -31,6 +37,9 @@ export const env = envSchema.parse({
   OPENAI_API_KEY: process.env.OPENAI_API_KEY,
   OPENAI_MODEL: process.env.OPENAI_MODEL,
   AGENT_USE_OPENAI: process.env.AGENT_USE_OPENAI,
+  GOOGLE_GENERATIVE_AI_API_KEY: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+  GOOGLE_GENERATIVE_AI_MODEL: process.env.GOOGLE_GENERATIVE_AI_MODEL,
+  AGENT_USE_GEMINI: process.env.AGENT_USE_GEMINI,
 });
 
 /** API runtime config (also used by inbox uploads and file URLs). */
