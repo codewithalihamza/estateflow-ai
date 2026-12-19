@@ -3,10 +3,12 @@ import {
   InboxDetailResponseSchema,
   InboxListQuerySchema,
   InboxListResponseSchema,
+  MediaIngestionMetaSchema,
   StaffChangeDepartmentBodySchema,
   StaffDraftPatchBodySchema,
   StaffRejectDraftBodySchema,
   StaffRequestClarificationBodySchema,
+  type Attachment,
   type Department,
 } from '@estateflow/contracts';
 import { prisma } from '@estateflow/db';
@@ -17,15 +19,17 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { mkdir, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-import { randomUUID } from 'node:crypto';
-
 import { StaffContextService } from '../auth/staff-context.service';
 import { apiEnv } from '../env';
+import { InboxStorageService } from '../storage/inbox-storage.service';
 import { DraftApprovalService } from './draft-approval.service';
 import { loadDraftPayload, mergePayloadUpdate, normalizeDraftForApproval } from './draft-payload';
-import { mapInboundListItem, mapInboxDetail, parseDepartmentSlug } from './inbox.mapper';
+import {
+  assertImageMime,
+  assertUploadSize,
+  assertVoiceMime,
+} from './inbox-upload.validation';
+import { mapInboundListItem, mapInboxDetail, mapAttachmentBase, parseDepartmentSlug } from './inbox.mapper';
 import { InboxProcessorService } from './inbox.processor';
 
 const messageInclude = {
@@ -34,22 +38,13 @@ const messageInclude = {
   draftRecord: { include: { department: true } },
 } as const;
 
-const ALLOWED_UPLOADS: Record<string, 'image' | 'audio'> = {
-  'image/jpeg': 'image',
-  'image/png': 'image',
-  'image/webp': 'image',
-  'audio/mpeg': 'audio',
-  'audio/wav': 'audio',
-  'audio/webm': 'audio',
-  'audio/ogg': 'audio',
-};
-
 @Injectable()
 export class InboxService {
   constructor(
     private readonly processor: InboxProcessorService,
     private readonly staffContext: StaffContextService,
     private readonly draftApproval: DraftApprovalService,
+    private readonly inboxStorage: InboxStorageService,
   ) {}
 
   private apiPublicUrl() {
@@ -93,7 +88,55 @@ export class InboxService {
       include: messageInclude,
     });
     if (!row) throw new NotFoundException('Message not found');
-    return InboxDetailResponseSchema.parse(mapInboxDetail(row, this.apiPublicUrl()));
+    const mapped = mapInboxDetail(row, this.apiPublicUrl());
+    mapped.attachments = await this.resolveAttachmentUrls(row.attachments);
+    return InboxDetailResponseSchema.parse(mapped);
+  }
+
+  private async resolveAttachmentUrls(
+    attachments: {
+      id: string;
+      kind: 'image' | 'audio' | 'document';
+      mimeType: string | null;
+      sizeBytes: number | null;
+      storageBucket: string | null;
+      storagePath: string;
+      derivedText: string | null;
+      ingestionMeta: unknown;
+    }[],
+  ): Promise<Attachment[]> {
+    return Promise.all(
+      attachments.map(async (att) => {
+        const base = mapAttachmentBase(att, this.apiPublicUrl());
+        const downloadUrl = await this.inboxStorage.createAuthorizedDownloadUrl({
+          bucket: att.storageBucket,
+          objectKey: att.storagePath,
+        });
+        const ingestion = MediaIngestionMetaSchema.safeParse(att.ingestionMeta);
+        return {
+          ...base,
+          downloadUrl,
+          derivedText: att.derivedText ?? undefined,
+          ingestion: ingestion.success ? ingestion.data : undefined,
+        };
+      }),
+    );
+  }
+
+  async getAttachmentDownloadUrl(
+    attachmentId: string,
+    headers: Record<string, string | string[] | undefined>,
+  ) {
+    await this.staffContext.resolve(headers);
+    const attachment = await prisma.attachment.findUnique({
+      where: { id: attachmentId },
+    });
+    if (!attachment) throw new NotFoundException('Attachment not found');
+    const url = await this.inboxStorage.createAuthorizedDownloadUrl({
+      bucket: attachment.storageBucket,
+      objectKey: attachment.storagePath,
+    });
+    return { url, expiresInSeconds: apiEnv.SUPABASE_SIGNED_URL_TTL_SECONDS };
   }
 
   async createTextMessage(body: unknown) {
@@ -115,37 +158,34 @@ export class InboxService {
   async uploadMedia(file: Express.Multer.File | undefined, kind: 'image' | 'voice_note') {
     if (!file) throw new BadRequestException('File is required');
     const mime = file.mimetype;
-    const mapped = ALLOWED_UPLOADS[mime];
-    if (!mapped) throw new BadRequestException(`Unsupported file type: ${mime}`);
-    if (kind === 'voice_note' && mapped !== 'audio') {
-      throw new BadRequestException('Voice uploads must be audio files');
-    }
-    if (kind === 'image' && mapped !== 'image') {
-      throw new BadRequestException('Image uploads must be image files');
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      throw new BadRequestException('File exceeds 10MB limit');
-    }
+    assertUploadSize(file.size);
+    if (kind === 'voice_note') assertVoiceMime(mime);
+    else assertImageMime(mime);
 
-    const uploadDir = path.join(apiEnv.UPLOAD_DIR);
-    await mkdir(uploadDir, { recursive: true });
-    const ext = path.extname(file.originalname) || (mapped === 'image' ? '.jpg' : '.webm');
-    const fileName = `${randomUUID()}${ext}`;
-    const storagePath = path.join(uploadDir, fileName);
-    await writeFile(storagePath, file.buffer);
+    const storageKind = kind === 'voice_note' ? 'audio' : 'image';
+    const stored = await this.inboxStorage.putInboxObject(
+      storageKind,
+      mime,
+      file.buffer,
+      file.originalname,
+    );
 
-    const caption = kind === 'image' ? 'Image attachment uploaded by staff' : 'Voice note uploaded by staff';
+    const placeholder =
+      kind === 'image'
+        ? '[Image receipt uploaded — OCR pending]'
+        : '[Voice note uploaded — transcription pending]';
 
     const row = await prisma.inboxMessage.create({
       data: {
         sourceType: kind,
-        rawText: caption,
+        rawText: placeholder,
         receivedAt: new Date(),
         status: 'received',
         attachments: {
           create: {
-            kind: mapped,
-            storagePath,
+            kind: storageKind,
+            storageBucket: stored.bucket,
+            storagePath: stored.objectKey,
             mimeType: mime,
             sizeBytes: file.size,
           },

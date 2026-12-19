@@ -1,19 +1,15 @@
-import { Controller, Get, NotFoundException, Param, Res } from '@nestjs/common';
-import { createReadStream, existsSync } from 'node:fs';
-import path from 'node:path';
+import { Controller, Get, Param, Res } from '@nestjs/common';
 import type { Response } from 'express';
 
-import { apiEnv } from './env';
+import { InboxStorageService } from './storage/inbox-storage.service';
 
 @Controller('files')
 export class FilesController {
+  constructor(private readonly storage: InboxStorageService) {}
+
+  /** Local dev fallback when Supabase Storage is not configured. */
   @Get(':fileName')
   serve(@Param('fileName') fileName: string, @Res() res: Response) {
-    const safeName = path.basename(fileName);
-    const filePath = path.join(apiEnv.UPLOAD_DIR, safeName);
-    if (!existsSync(filePath)) {
-      throw new NotFoundException('File not found');
-    }
-    createReadStream(filePath).pipe(res);
+    this.storage.streamLocalFile(fileName).pipe(res);
   }
 }

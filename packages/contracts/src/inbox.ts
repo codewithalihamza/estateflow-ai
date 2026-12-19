@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { RecordTypeSchema } from './agent/records';
 import { DepartmentSchema } from './departments';
 import { ReviewWorkflowStatusSchema } from './draft-workflow';
+import { MediaIngestionMetaSchema } from './media-ingestion';
 
 export const InboundChannelSchema = z.enum([
   'text',
@@ -33,6 +34,8 @@ export const AttachmentSchema = z.object({
   mimeType: z.string().nullable(),
   sizeBytes: z.number().int().nonnegative().nullable(),
   downloadUrl: z.string().url(),
+  derivedText: z.string().optional(),
+  ingestion: MediaIngestionMetaSchema.optional(),
 });
 
 export type Attachment = z.infer<typeof AttachmentSchema>;

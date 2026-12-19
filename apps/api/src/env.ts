@@ -24,6 +24,14 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((v) => v === 'true'),
+  SUPABASE_URL: z.string().url().optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+  SUPABASE_INBOX_BUCKET: z.string().default('inbox-attachments'),
+  SUPABASE_SIGNED_URL_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
+  MEDIA_USE_FIXTURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 });
 
 export const env = envSchema.parse({
@@ -40,6 +48,11 @@ export const env = envSchema.parse({
   GOOGLE_GENERATIVE_AI_API_KEY: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
   GOOGLE_GENERATIVE_AI_MODEL: process.env.GOOGLE_GENERATIVE_AI_MODEL,
   AGENT_USE_GEMINI: process.env.AGENT_USE_GEMINI,
+  SUPABASE_URL: process.env.SUPABASE_URL,
+  SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  SUPABASE_INBOX_BUCKET: process.env.SUPABASE_INBOX_BUCKET,
+  SUPABASE_SIGNED_URL_TTL_SECONDS: process.env.SUPABASE_SIGNED_URL_TTL_SECONDS,
+  MEDIA_USE_FIXTURE: process.env.MEDIA_USE_FIXTURE,
 });
 
 /** API runtime config (also used by inbox uploads and file URLs). */

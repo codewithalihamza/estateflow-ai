@@ -3,3 +3,4 @@ export * from './api';
 export * from './departments';
 export * from './draft-workflow';
 export * from './inbox';
+export * from './media-ingestion';

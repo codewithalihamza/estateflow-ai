@@ -104,9 +104,12 @@ model Attachment {
   id             String         @id @default(uuid()) @db.Uuid
   inboxMessageId String         @map("inbox_message_id") @db.Uuid
   kind           AttachmentKind
+  storageBucket  String?        @map("storage_bucket") @db.VarChar(128)
   storagePath    String         @map("storage_path") @db.VarChar(1024)
   mimeType       String?        @map("mime_type") @db.VarChar(128)
   sizeBytes      Int?           @map("size_bytes")
+  derivedText    String?        @map("derived_text") @db.Text
+  ingestionMeta  Json?          @map("ingestion_meta") @db.JsonB
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
 
   inboxMessage InboxMessage @relation(fields: [inboxMessageId], references: [id], onDelete: Cascade)

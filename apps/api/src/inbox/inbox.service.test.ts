@@ -8,6 +8,8 @@ import { OneInboxAgentService } from '../agent/one-inbox-agent.service';
 import { GeminiAgentRunner } from '../agent/gemini-agent.runner';
 import { OpenAiAgentRunner } from '../agent/openai-agent.runner';
 import { StaffContextService } from '../auth/staff-context.service';
+import { MediaIngestionService } from './media-ingestion.service';
+import { InboxStorageService } from '../storage/inbox-storage.service';
 import { DraftApprovalService } from './draft-approval.service';
 import { InboxProcessorService } from './inbox.processor';
 import { InboxService } from './inbox.service';
@@ -22,10 +24,13 @@ describe.skipIf(!hasDatabase)('InboxService (integration)', () => {
     new OpenAiAgentRunner(tools),
     new FixtureAgentRunner(tools),
   );
+  const storage = new InboxStorageService();
+  const media = new MediaIngestionService(storage);
   const service = new InboxService(
-    new InboxProcessorService(agent),
+    new InboxProcessorService(media, agent),
     new StaffContextService(),
     new DraftApprovalService(),
+    storage,
   );
 
   beforeAll(async () => {

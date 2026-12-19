@@ -41,14 +41,17 @@ type MessageWithRelations = InboxMessage & {
     kind: 'image' | 'audio' | 'document';
     mimeType: string | null;
     sizeBytes: number | null;
+    storageBucket?: string | null;
     storagePath: string;
+    derivedText?: string | null;
+    ingestionMeta?: unknown;
   }[];
 };
 
-export function mapAttachment(
+export function mapAttachmentBase(
   row: MessageWithRelations['attachments'][number],
   apiPublicUrl: string,
-): Attachment {
+): Omit<Attachment, 'downloadUrl'> & { downloadUrl: string } {
   const fileName = row.storagePath.split(/[/\\]/).pop() ?? row.id;
   return {
     id: row.id,
@@ -57,6 +60,13 @@ export function mapAttachment(
     sizeBytes: row.sizeBytes,
     downloadUrl: `${apiPublicUrl}/files/${encodeURIComponent(fileName)}`,
   };
+}
+
+export function mapAttachment(
+  row: MessageWithRelations['attachments'][number],
+  apiPublicUrl: string,
+): Attachment {
+  return mapAttachmentBase(row, apiPublicUrl);
 }
 
 function buildClassification(

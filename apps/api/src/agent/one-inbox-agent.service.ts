@@ -1,5 +1,6 @@
 import {
   AgentExtractionResultSchema,
+  MediaIngestionMetaSchema,
   agentDepartmentToSlug,
   type AgentExtractionResult,
   type NormalizedInboundMessage,
@@ -50,7 +51,10 @@ export class OneInboxAgentService {
       extraction = await this.fixtureRunner.run(normalized);
     }
 
-    extraction = sanitizeExtraction(extraction);
+    extraction = mergeAttachmentIngestion(
+      sanitizeExtraction(extraction),
+      await prisma.attachment.findMany({ where: { inboxMessageId: messageId } }),
+    );
     AgentExtractionResultSchema.parse(extraction);
 
     const slug = agentDepartmentToSlug(extraction.department);
@@ -153,6 +157,31 @@ export class OneInboxAgentService {
     });
     return ctx.businessLookups;
   }
+}
+
+function mergeAttachmentIngestion(
+  extraction: AgentExtractionResult,
+  attachments: { ingestionMeta: unknown }[],
+): AgentExtractionResult {
+  const merged = { ...extraction, evidence: [...extraction.evidence], missingFields: [...extraction.missingFields] };
+  for (const attachment of attachments) {
+    const parsed = MediaIngestionMetaSchema.safeParse(attachment.ingestionMeta);
+    if (!parsed.success) continue;
+    const meta = parsed.data;
+    for (const item of meta.evidence) {
+      merged.evidence.push({ field: item.field, quote: item.quote });
+    }
+    for (const field of meta.unclearFields) {
+      if (!merged.missingFields.includes(field)) merged.missingFields.push(field);
+    }
+    if (meta.unclearFields.length > 0) {
+      merged.needsClarification = true;
+      if (!merged.followUpQuestion) {
+        merged.followUpQuestion = `Please confirm: ${meta.unclearFields.join(', ')}`;
+      }
+    }
+  }
+  return merged;
 }
 
 /** Strip invented verified payments and normalize review state. */

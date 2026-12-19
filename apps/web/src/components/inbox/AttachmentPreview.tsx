@@ -24,6 +24,16 @@ export function AttachmentPreview({ attachments }: { attachments: Attachment[] }
             {file.mimeType ?? 'unknown'} ·{' '}
             {file.sizeBytes != null ? `${Math.round(file.sizeBytes / 1024)} KB` : 'size n/a'}
           </small>
+          {file.derivedText ? (
+            <p style={{ fontSize: '0.9rem', marginTop: '0.35rem' }}>
+              <strong>Transcript / OCR (untrusted):</strong> {file.derivedText}
+            </p>
+          ) : null}
+          {file.ingestion?.unclearFields?.length ? (
+            <p className="warning-box" style={{ marginTop: '0.35rem', fontSize: '0.85rem' }}>
+              Unclear: {file.ingestion.unclearFields.join(', ')}
+            </p>
+          ) : null}
         </div>
       ))}
     </div>

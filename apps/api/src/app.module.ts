@@ -9,6 +9,8 @@ import { OneInboxAgentService } from './agent/one-inbox-agent.service';
 import { OpenAiAgentRunner } from './agent/openai-agent.runner';
 import { StaffContextService } from './auth/staff-context.service';
 import { DraftApprovalService } from './inbox/draft-approval.service';
+import { MediaIngestionService } from './inbox/media-ingestion.service';
+import { InboxStorageService } from './storage/inbox-storage.service';
 import { FilesController } from './files.controller';
 import { InboxController } from './inbox/inbox.controller';
 import { InboxProcessorService } from './inbox/inbox.processor';
@@ -24,6 +26,8 @@ import { LookupService } from './lookup.service';
     LookupService,
     StaffContextService,
     DraftApprovalService,
+    InboxStorageService,
+    MediaIngestionService,
     InboxService,
     InboxProcessorService,
     BusinessToolsService,

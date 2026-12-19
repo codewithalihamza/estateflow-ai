@@ -24,6 +24,14 @@ export class InboxController {
     return this.inboxService.listInbox(query);
   }
 
+  @Get('attachments/:attachmentId/download')
+  attachmentDownload(
+    @Param('attachmentId') attachmentId: string,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+  ) {
+    return this.inboxService.getAttachmentDownloadUrl(attachmentId, headers);
+  }
+
   @Get(':id')
   get(@Param('id') id: string) {
     return this.inboxService.getMessage(id);
