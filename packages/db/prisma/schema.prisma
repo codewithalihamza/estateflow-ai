@@ -1,0 +1,263 @@
+// One Inbox — minimum schema (Prisma owns migrations; Supabase PostgreSQL)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  staff
+  admin
+}
+
+enum InboundSourceType {
+  text
+  voice_note
+  image
+  bank_sms
+  email
+}
+
+enum InboxMessageStatus {
+  received
+  processing
+  draft_ready
+  archived
+}
+
+enum DraftStatus {
+  pending_approval
+  approved
+  rejected
+}
+
+enum AttachmentKind {
+  image
+  audio
+  document
+}
+
+enum InstallmentStatus {
+  pending
+  paid
+  overdue
+}
+
+model Department {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique @db.VarChar(64)
+  label     String   @db.VarChar(128)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  users           User[]
+  inboxMessages   InboxMessage[]
+  draftRecords    DraftRecord[]
+  classifiedPlots Plot[]         @relation("PlotClassifiedDepartment")
+
+  @@map("departments")
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique @db.VarChar(255)
+  fullName     String     @map("full_name") @db.VarChar(255)
+  role         UserRole   @default(staff)
+  departmentId String?    @map("department_id") @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  department          Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  draftsApproved      DraftRecord[] @relation("DraftApprovedBy")
+  draftsRejected      DraftRecord[] @relation("DraftRejectedBy")
+  auditLogs           AuditLog[]
+
+  @@index([departmentId])
+  @@map("users")
+}
+
+model InboxMessage {
+  id                      String             @id @default(uuid()) @db.Uuid
+  sourceType              InboundSourceType  @map("source_type")
+  rawText                 String             @map("raw_text") @db.Text
+  receivedAt              DateTime           @map("received_at") @db.Timestamptz(6)
+  status                  InboxMessageStatus @default(received)
+  departmentId            String?            @map("department_id") @db.Uuid
+  classificationConfidence Float?            @map("classification_confidence")
+  createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  department   Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  attachments  Attachment[]
+  draftRecord  DraftRecord?
+
+  @@index([receivedAt(sort: Desc)])
+  @@index([departmentId])
+  @@index([status])
+  @@map("inbox_messages")
+}
+
+model Attachment {
+  id             String         @id @default(uuid()) @db.Uuid
+  inboxMessageId String         @map("inbox_message_id") @db.Uuid
+  kind           AttachmentKind
+  storagePath    String         @map("storage_path") @db.VarChar(1024)
+  mimeType       String?        @map("mime_type") @db.VarChar(128)
+  sizeBytes      Int?           @map("size_bytes")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  inboxMessage InboxMessage @relation(fields: [inboxMessageId], references: [id], onDelete: Cascade)
+
+  @@index([inboxMessageId])
+  @@map("attachments")
+}
+
+model DraftRecord {
+  id                     String      @id @default(uuid()) @db.Uuid
+  inboxMessageId         String      @unique @map("inbox_message_id") @db.Uuid
+  departmentId           String      @map("department_id") @db.Uuid
+  status                 DraftStatus @default(pending_approval)
+  extracted              Json        @default("{}") @db.JsonB
+  extractionConfidence   Float?      @map("extraction_confidence")
+  missingFields          Json        @default("[]") @map("missing_fields") @db.JsonB
+  clarificationQuestions Json        @default("[]") @map("clarification_questions") @db.JsonB
+  approvedById           String?     @map("approved_by_id") @db.Uuid
+  rejectedById           String?     @map("rejected_by_id") @db.Uuid
+  approvedAt             DateTime?   @map("approved_at") @db.Timestamptz(6)
+  rejectedAt             DateTime?   @map("rejected_at") @db.Timestamptz(6)
+  createdAt              DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  inboxMessage InboxMessage @relation(fields: [inboxMessageId], references: [id], onDelete: Cascade)
+  department   Department   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  approvedBy   User?        @relation("DraftApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  rejectedBy   User?        @relation("DraftRejectedBy", fields: [rejectedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([departmentId, status])
+  @@index([createdAt(sort: Desc)])
+  @@map("draft_records")
+}
+
+model Owner {
+  id        String   @id @default(uuid()) @db.Uuid
+  fullName  String   @map("full_name") @db.VarChar(255)
+  phone     String?  @db.VarChar(32)
+  cnic      String?  @db.VarChar(32)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  plots Plot[]
+
+  @@index([fullName])
+  @@map("owners")
+}
+
+model Customer {
+  id        String   @id @default(uuid()) @db.Uuid
+  fullName  String   @map("full_name") @db.VarChar(255)
+  phone     String?  @db.VarChar(32)
+  email     String?  @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  plots Plot[]
+
+  @@index([fullName])
+  @@map("customers")
+}
+
+model Dealer {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @db.VarChar(255)
+  phone     String?  @db.VarChar(32)
+  agency    String?  @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  plots Plot[]
+
+  @@index([name])
+  @@map("dealers")
+}
+
+/// Confirmed business plot records (seed + staff-approved writes). Not draft JSONB.
+model Plot {
+  id                     String   @id @default(uuid()) @db.Uuid
+  code                   String   @unique @db.VarChar(32)
+  sizeMarla              Decimal  @map("size_marla") @db.Decimal(6, 2)
+  ownerId                String?  @map("owner_id") @db.Uuid
+  customerId             String?  @map("customer_id") @db.Uuid
+  dealerId               String?  @map("dealer_id") @db.Uuid
+  classifiedDepartmentId String?  @map("classified_department_id") @db.Uuid
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner                Owner?       @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  customer             Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  dealer               Dealer?      @relation(fields: [dealerId], references: [id], onDelete: SetNull)
+  classifiedDepartment Department?  @relation("PlotClassifiedDepartment", fields: [classifiedDepartmentId], references: [id], onDelete: SetNull)
+  installments         Installment[]
+  payments             Payment[]
+
+  @@index([ownerId])
+  @@index([code])
+  @@map("plots")
+}
+
+model Installment {
+  id           String            @id @default(uuid()) @db.Uuid
+  plotId       String            @map("plot_id") @db.Uuid
+  sequenceNo   Int               @map("sequence_no")
+  dueDate      DateTime          @map("due_date") @db.Date
+  amount       Decimal           @db.Decimal(12, 2)
+  status       InstallmentStatus @default(pending)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  plot     Plot      @relation(fields: [plotId], references: [id], onDelete: Cascade)
+  payments Payment[]
+
+  @@unique([plotId, sequenceNo])
+  @@index([plotId, status])
+  @@index([dueDate])
+  @@map("installments")
+}
+
+model Payment {
+  id            String    @id @default(uuid()) @db.Uuid
+  plotId        String    @map("plot_id") @db.Uuid
+  installmentId String?   @map("installment_id") @db.Uuid
+  amount        Decimal   @db.Decimal(12, 2)
+  paidAt        DateTime  @map("paid_at") @db.Timestamptz(6)
+  reference     String?   @db.VarChar(128)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  plot        Plot         @relation(fields: [plotId], references: [id], onDelete: Cascade)
+  installment Installment? @relation(fields: [installmentId], references: [id], onDelete: SetNull)
+
+  @@index([plotId])
+  @@index([installmentId])
+  @@index([paidAt(sort: Desc)])
+  @@map("payments")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  action     String   @db.VarChar(64)
+  entityType String   @map("entity_type") @db.VarChar(64)
+  entityId   String   @map("entity_id") @db.Uuid
+  userId     String?  @map("user_id") @db.Uuid
+  metadata   Json?    @db.JsonB
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([userId])
+  @@index([createdAt(sort: Desc)])
+  @@map("audit_logs")
+}

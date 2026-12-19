@@ -10,6 +10,7 @@ Intelligent real-estate inbox: text, voice notes, images, bank SMS, and email ar
 | `apps/api` | NestJS HTTP API |
 | `apps/mcp` | TypeScript MCP server (stdio) |
 | `packages/contracts` | Shared Zod schemas and API types |
+| `packages/db` | Prisma schema, migrations, seeds, business lookups |
 
 ### Departments
 
@@ -75,6 +76,15 @@ pnpm --filter @estateflow/mcp start
 ## Environment variables
 
 Copy `.env.example` to `.env` at the repo root. Each app validates its own variables with Zod (`apps/*/src/env.ts`). Shared names are documented in `.env.example`.
+
+Database (Supabase): set `DATABASE_URL` (pooler, port 6543) and `DIRECT_URL` (port 5432 for migrations). Then:
+
+```bash
+pnpm db:migrate
+pnpm db:seed
+```
+
+Lookup API (after seed): `GET /lookups/plots/A-118`, `GET /lookups/dues/plot/B-117`, etc.
 
 ## TypeScript and packages
 
