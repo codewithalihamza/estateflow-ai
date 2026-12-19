@@ -1,0 +1,21 @@
+---
+description: Supabase PostgreSQL, Prisma schema, sample data, and draft vs permanent records
+globs: '**/*.prisma, **/migrations/**/*, **/seed*'
+alwaysApply: false
+---
+
+# Database (One Inbox)
+
+- **Supabase PostgreSQL** is the source of truth; **Prisma** owns application schema and migrations.
+- Model **proper relational records** (plots, owners, dealers, dues, inbox messages, drafts, users, audit) with explicit relations, foreign keys, and indexes on common filters.
+- Use **enums** for stable workflow states; use **JSONB** only for flexible draft payloads (e.g. `StaffDraft.extracted`).
+- Validate rows and API payloads with **Zod** schemas in `@estateflow/contracts` at boundaries.
+- Provide **migrations** for schema changes and **seed/sample data** for demos and tests (dev-only; stable IDs for eval fixtures).
+- Use **transactions** and unique constraints for staff **approvals** and permanent writes; prevent duplicate processing.
+- Enable **RLS** on tables exposed through Supabase Data API; the **backend still enforces authorization** (service credentials can bypass RLS).
+- Never edit production schema without a migration; use parameterized queries only.
+
+## Drafts vs permanent business records
+
+- **Staff drafts** and unapproved AI output may be stored as draft/inbox workflow data (`pending_approval`, etc.).
+- **Do not persist unapproved drafts as permanent business records**—no committed plot/owner/payment ledger rows until an authorized staff **approval** completes the workflow.

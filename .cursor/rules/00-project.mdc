@@ -1,20 +1,48 @@
 ---
-description: Global architecture and development standards for EstateFlow AI
+description: One Inbox take-home scope, monorepo architecture, and TypeScript standards
 alwaysApply: true
 ---
 
-# EstateFlow AI
+# One Inbox (EstateFlow AI) — project scope
 
-- Use TypeScript throughout the monorepo.
-- Follow the established monorepo architecture.
-- Frontend: Next.js App Router.
-- Backend: NestJS modular architecture.
-- Database: Supabase PostgreSQL with Prisma.
-- Shared validation and contracts: Zod.
-- MCP tools must call approved backend services.
-- Keep controllers thin and business logic in services.
-- Never duplicate shared types.
-- Prefer simple, maintainable solutions suitable for a 3-day MVP.
-- Do not introduce libraries without a clear reason.
-- Never invent business records or claim tests passed without running them.
-- Every feature must include appropriate error handling and tests.
+This repo implements the **One Inbox** take-home: a unified staff inbox where **text, audio/voice, and images** (and other modeled channels such as bank SMS and email) are ingested, routed to **six departments**, enriched with **structured extraction** and **read-only business lookups**, and held as **drafts** until staff **review, edit, clarify, approve, or reject**. It is a **3-day MVP demonstration**, not a production real-estate ERP.
+
+## Assignment outcomes
+
+- One inbox queue; departmental workflows; structured records in drafts.
+- AI assists classification and extraction; **staff own approvals**.
+- MCP exposes **read-only** lookup tools that call the same approved backend services as the API.
+- Sample data and tests prove behavior—never invent records or claim tests passed without running them.
+
+## Monorepo architecture
+
+| Path | Role |
+|------|------|
+| `apps/web` | Next.js App Router staff UI |
+| `apps/api` | NestJS HTTP API |
+| `apps/mcp` | TypeScript MCP server (stdio) |
+| `packages/contracts` | Shared Zod schemas and API types |
+
+- **TypeScript** throughout; **Zod** at external boundaries.
+- **Supabase PostgreSQL** with **Prisma** (see `01-database.mdc`).
+- **Thin controllers**, business logic in **services**; feature-based NestJS modules.
+- Import shared types only from `@estateflow/contracts`—no duplicates.
+- MCP tools must not duplicate business rules; they call **approved backend services**.
+
+## TypeScript standards
+
+- Strict TypeScript; avoid `any`—use `unknown` and narrow.
+- Validate external inputs with Zod; avoid magic strings for departments and workflow states.
+- Handle null/undefined explicitly; prefer small, testable functions.
+- Do not use `@ts-ignore` without justification.
+
+## Keep implementation simple
+
+- Prefer the smallest correct change; extend existing modules instead of replacing working code.
+- No new libraries without a clear assignment need.
+- Appropriate error handling and tests for each feature.
+
+## Verification before completion
+
+- Run `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `pnpm test`; report actual output.
+- Cover where relevant: all **six departments**; **English** and **Roman Urdu**; incomplete and conflicting messages; prompt injection resistance; unauthorized and duplicate approvals; upload validation.

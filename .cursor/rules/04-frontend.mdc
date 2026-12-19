@@ -1,0 +1,15 @@
+---
+description: Next.js staff inbox UI for One Inbox review and approval
+globs: 'apps/web/**/*'
+alwaysApply: false
+---
+
+# Frontend (One Inbox)
+
+- **Next.js App Router**; Server Components by default; Client Components only for interactive UI.
+- **Clean, user-friendly inbox**: list and detail views; Tailwind CSS and shadcn/ui; accessible labels, buttons, and dialogs.
+- **Responsive design** for staff use on desktop and smaller screens.
+- Show the **original message and attachments** (text, audio, image previews/links)—not only AI summaries.
+- **Editable extracted fields** on drafts (React Hook Form + Zod); validate against `@estateflow/contracts`.
+- Staff actions: **review**, request **clarification**, **approve**, and **reject**—all via **authorized backend APIs** (not direct DB or service-role clients).
+- Use Supabase SSR for cookie-based auth only; never expose secrets; the browser must not commit permanent records on its own.
