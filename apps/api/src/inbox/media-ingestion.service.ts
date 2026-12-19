@@ -253,11 +253,11 @@ export function ocrFromText(ocrText: string, provider: string): IngestResult {
 }
 
 function extractPaymentHints(text: string): Record<string, unknown> {
-  const amountMatch = text.match(/(?:pkr|rs\.?|rupay|amount)\s*[:\-]?\s*([\d,]+)/i);
+  const amountMatch = text.match(/(?:pkr|rs\.?|rupay|amount)\s*[:-]?\s*([\d,]+)/i);
   const plotMatch = text.match(/\b([A-Z]-\d{2,3})\b/i);
   const dateMatch = text.match(/(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})/);
-  const payerMatch = text.match(/payer\s*[:\-]\s*([^\n]+)/i);
-  const refMatch = text.match(/reference\s*[:\-]\s*([^\n]+)/i);
+  const payerMatch = text.match(/payer\s*[:-]\s*([^\n]+)/i);
+  const refMatch = text.match(/reference\s*[:-]\s*([^\n]+)/i);
 
   const amount = amountMatch?.[1] ? Number(amountMatch[1].replace(/,/g, '')) : undefined;
 

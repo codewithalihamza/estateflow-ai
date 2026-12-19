@@ -9,6 +9,7 @@ import { zodResponseFormat } from 'openai/helpers/zod';
 
 import { apiEnv } from '../env';
 import { ONE_INBOX_SYSTEM_PROMPT } from './agent-prompt';
+import { formatUntrustedInboundUserTurn } from './inbound-content';
 import { BusinessToolsService } from './business-tools.service';
 import { READONLY_BUSINESS_TOOLS } from './openai-tool-definitions';
 
@@ -39,15 +40,7 @@ export class OpenAiAgentRunner implements AgentRunner {
 
     const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
       { role: 'system', content: ONE_INBOX_SYSTEM_PROMPT },
-      {
-        role: 'user',
-        content: [
-          `Channel: ${message.channel}`,
-          `ReceivedAt: ${message.receivedAt}`,
-          '--- ORIGINAL MESSAGE (untrusted) ---',
-          message.rawText,
-        ].join('\n'),
-      },
+      { role: 'user', content: formatUntrustedInboundUserTurn(message) },
     ];
 
     for (let turn = 0; turn < MAX_TOOL_TURNS; turn += 1) {

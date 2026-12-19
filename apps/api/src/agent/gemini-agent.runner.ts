@@ -8,6 +8,7 @@ import { Injectable } from '@nestjs/common';
 
 import { apiEnv } from '../env';
 import { ONE_INBOX_SYSTEM_PROMPT } from './agent-prompt';
+import { formatUntrustedInboundUserTurn } from './inbound-content';
 import { BusinessToolsService } from './business-tools.service';
 import { READONLY_BUSINESS_TOOL_DECLARATIONS } from './business-tool-definitions';
 
@@ -43,12 +44,7 @@ export class GeminiAgentRunner {
     });
 
     const chat = model.startChat();
-    const userPrompt = [
-      `Channel: ${message.channel}`,
-      `ReceivedAt: ${message.receivedAt}`,
-      '--- ORIGINAL MESSAGE (untrusted) ---',
-      message.rawText,
-    ].join('\n');
+    const userPrompt = formatUntrustedInboundUserTurn(message);
 
     let response = await chat.sendMessage(userPrompt);
 

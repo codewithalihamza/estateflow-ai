@@ -14,6 +14,7 @@ import { runAssignmentLookups } from './agent-lookup-orchestrator';
 import { BusinessToolsService } from './business-tools.service';
 import { FixtureAgentRunner } from './fixture-agent.runner';
 import { GeminiAgentRunner } from './gemini-agent.runner';
+import { enforceAgentExtractionPolicy } from './agent-output-guard';
 import { OpenAiAgentRunner } from './openai-agent.runner';
 
 @Injectable()
@@ -51,9 +52,11 @@ export class OneInboxAgentService {
       extraction = await this.fixtureRunner.run(normalized);
     }
 
-    extraction = mergeAttachmentIngestion(
-      sanitizeExtraction(extraction),
-      await prisma.attachment.findMany({ where: { inboxMessageId: messageId } }),
+    extraction = enforceAgentExtractionPolicy(
+      mergeAttachmentIngestion(
+        sanitizeExtraction(extraction),
+        await prisma.attachment.findMany({ where: { inboxMessageId: messageId } }),
+      ),
     );
     AgentExtractionResultSchema.parse(extraction);
 

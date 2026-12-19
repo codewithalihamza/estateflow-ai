@@ -14,6 +14,8 @@ import {
 } from '@estateflow/db';
 import { Injectable, Logger } from '@nestjs/common';
 
+import { toolArgumentsContainSqlInjection } from './tool-args-guard';
+
 @Injectable()
 export class BusinessToolsService {
   private readonly logger = new Logger(BusinessToolsService.name);
@@ -25,6 +27,15 @@ export class BusinessToolsService {
         tool: name,
         message: `Unknown tool: ${name}`,
         issues: [],
+      };
+    }
+
+    if (toolArgumentsContainSqlInjection(rawArgs)) {
+      return {
+        status: 'VALIDATION_ERROR',
+        tool: name,
+        message: 'Tool arguments rejected (suspicious SQL-like content)',
+        issues: [{ path: [], message: 'sql_injection_pattern' }],
       };
     }
 
