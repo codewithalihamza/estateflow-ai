@@ -35,7 +35,11 @@ export default async function InboxPage({ searchParams }: PageProps) {
   return (
     <>
       <Suspense fallback={<div className="panel">Loading filters…</div>}>
-        <InboxFilters />
+        <InboxFilters
+          initialSearch={filters.search ?? ''}
+          initialDepartment={filters.department ?? ''}
+          initialDraftStatus={filters.draftStatus ?? ''}
+        />
       </Suspense>
 
       <div style={{ display: 'grid', gap: '1rem', marginBottom: '1rem' }}>
@@ -44,7 +48,8 @@ export default async function InboxPage({ searchParams }: PageProps) {
 
       {error ? (
         <p className="panel error-text">
-          {error}. Ensure the API is running and `NEXT_PUBLIC_API_URL` is set.
+          {error}. Check the API (`pnpm --filter @estateflow/api dev`), root `.env` (`DATABASE_URL`,
+          `NEXT_PUBLIC_API_URL`), and run `pnpm db:migrate` if the schema changed.
         </p>
       ) : (
         <InboxListView items={items} />

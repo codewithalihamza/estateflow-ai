@@ -16,16 +16,17 @@
     "lint": "eslint src prisma",
     "typecheck": "tsc -p tsconfig.build.json --noEmit",
     "test": "vitest run",
-    "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate deploy",
-    "db:migrate:dev": "prisma migrate dev",
-    "db:seed": "prisma db seed",
-    "db:studio": "prisma studio"
+    "db:generate": "node scripts/with-root-env.mjs generate",
+    "db:migrate": "node scripts/with-root-env.mjs migrate deploy",
+    "db:migrate:dev": "node scripts/with-root-env.mjs migrate dev",
+    "db:seed": "node scripts/with-root-env.mjs db seed",
+    "db:studio": "node scripts/with-root-env.mjs studio"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3"
   },
   "devDependencies": {
+    "dotenv": "^16.6.1",
     "prisma": "^6.19.3",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",

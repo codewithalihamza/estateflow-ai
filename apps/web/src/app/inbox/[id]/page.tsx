@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { AttachmentPreview } from '@/components/inbox/AttachmentPreview';
 import { DraftReviewPanel } from '@/components/inbox/DraftReviewPanel';
 import { fetchInboxMessage } from '@/lib/api';
+import { formatReceivedAt } from '@/lib/format';
 import {
   CHANNEL_LABELS,
   PROCESSING_LABELS,
@@ -62,7 +63,7 @@ export default async function InboxDetailPage({ params }: PageProps) {
           <ul className="meta-list">
             <li>
               <span>Received</span>
-              <strong>{new Date(message.receivedAt).toLocaleString()}</strong>
+              <strong>{formatReceivedAt(message.receivedAt)}</strong>
             </li>
             <li>
               <span>Department</span>

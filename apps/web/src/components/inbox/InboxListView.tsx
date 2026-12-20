@@ -1,6 +1,7 @@
 import type { InboundMessage } from '@estateflow/contracts';
 import Link from 'next/link';
 
+import { formatReceivedAt } from '@/lib/format';
 import {
   CHANNEL_LABELS,
   DRAFT_STATUS_LABELS,
@@ -49,7 +50,7 @@ export function InboxListView({ items }: { items: InboundMessage[] }) {
         <tbody>
           {items.map((item) => (
             <tr key={item.id}>
-              <td>{new Date(item.receivedAt).toLocaleString()}</td>
+              <td>{formatReceivedAt(item.receivedAt)}</td>
               <td>
                 <span className="badge badge-channel">{CHANNEL_LABELS[item.channel]}</span>
               </td>
@@ -75,7 +76,7 @@ export function InboxListView({ items }: { items: InboundMessage[] }) {
             <p style={{ margin: '0.65rem 0 0.35rem' }}>{item.rawPreview}</p>
             <small style={{ color: 'var(--muted)' }}>
               {departmentLabel(item.classification?.department)} ·{' '}
-              {new Date(item.receivedAt).toLocaleString()}
+              {formatReceivedAt(item.receivedAt)}
             </small>
           </Link>
         ))}

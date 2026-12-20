@@ -5,14 +5,25 @@ import { DEPARTMENT_LABELS, departments } from '@estateflow/contracts';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTransition } from 'react';
 
-export function InboxFilters() {
+export type InboxFiltersProps = {
+  /** SSR values from the page — keeps first paint aligned with the URL. */
+  initialSearch?: string;
+  initialDepartment?: Department | '';
+  initialDraftStatus?: DraftStatus | '';
+};
+
+export function InboxFilters({
+  initialSearch = '',
+  initialDepartment = '',
+  initialDraftStatus = '',
+}: InboxFiltersProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
-  const search = searchParams.get('search') ?? '';
-  const department = (searchParams.get('department') ?? '') as Department | '';
-  const draftStatus = (searchParams.get('draftStatus') ?? '') as DraftStatus | '';
+  const search = searchParams.get('search') ?? initialSearch;
+  const department = (searchParams.get('department') ?? initialDepartment) as Department | '';
+  const draftStatus = (searchParams.get('draftStatus') ?? initialDraftStatus) as DraftStatus | '';
 
   function update(params: Record<string, string>) {
     const next = new URLSearchParams(searchParams.toString());
