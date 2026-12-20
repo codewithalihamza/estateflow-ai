@@ -23,49 +23,55 @@ import {
   departmentLabel,
 } from '@/lib/labels';
 
+import { DraftProcessingCard } from './DraftProcessingCard';
+
+type Draft = NonNullable<InboxMessageDetail['draft']>;
+
 export function DraftReviewPanel({ message }: { message: InboxMessageDetail }) {
+  if (!message.draft) {
+    return <DraftProcessingCard />;
+  }
+  return <DraftReviewForm message={message} draft={message.draft} />;
+}
+
+function DraftReviewForm({ message, draft }: { message: InboxMessageDetail; draft: Draft }) {
   const router = useRouter();
-  const draft = message.draft;
   const [structuredJson, setStructuredJson] = useState(() =>
-    JSON.stringify(draft?.structuredRecord ?? {}, null, 2),
+    JSON.stringify(draft.structuredRecord ?? {}, null, 2),
   );
-  const [department, setDepartment] = useState<Department>(draft?.department ?? 'finance');
+  const [department, setDepartment] = useState<Department>(draft.department);
   const [clarification, setClarification] = useState('');
   const [rejectReason, setRejectReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
-  const missing = draft?.missingFields ?? [];
-  const questions = draft?.clarificationQuestions ?? [];
-  const conflicts = draft?.conflictingFields ?? [];
-  const evidence = draft?.evidence ?? [];
-  const lookups = draft?.businessLookups ?? [];
-  const toolsUsed = draft?.toolCallsSummary ?? [];
+  const missing = draft.missingFields ?? [];
+  const questions = draft.clarificationQuestions ?? [];
+  const conflicts = draft.conflictingFields ?? [];
+  const evidence = draft.evidence ?? [];
+  const lookups = draft.businessLookups ?? [];
+  const toolsUsed = draft.toolCallsSummary ?? [];
 
   const confidenceLabel = useMemo(() => {
-    if (draft?.extractionConfidence == null) return '—';
+    if (draft.extractionConfidence == null) return '—';
     return `${Math.round(draft.extractionConfidence * 100)}%`;
-  }, [draft?.extractionConfidence]);
-
-  if (!draft) {
-    return (
-      <section className="panel">
-        <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>Human review</h2>
-        <p style={{ color: 'var(--muted)' }}>
-          No draft yet. Status: {WORKFLOW_STATUS_LABELS.PROCESSING}
-        </p>
-      </section>
-    );
-  }
+  }, [draft.extractionConfidence]);
 
   const editable = draft.status === 'pending_approval';
   const workflowClass = workflowBadgeClass(draft.workflowStatus);
+  const extractionPct =
+    draft.extractionConfidence != null ? Math.round(draft.extractionConfidence * 100) : null;
+  const hasAlerts = missing.length > 0 || conflicts.length > 0 || questions.length > 0;
 
-  async function runAction(action: () => Promise<unknown>) {
+  async function runAction(label: string, action: () => Promise<unknown>) {
     setBusy(true);
     setError(null);
+    setSuccess(null);
     try {
       await action();
+      setSuccess(label);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Request failed');
@@ -75,156 +81,209 @@ export function DraftReviewPanel({ message }: { message: InboxMessageDetail }) {
   }
 
   return (
-    <section className="panel">
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
-        <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Human review &amp; approval</h2>
+    <section
+      className={`panel panel-elevated detail-review-panel ${busy ? 'panel-busy' : ''}`}
+      aria-busy={busy}
+    >
+      <div className="review-panel-head">
+        <div>
+          <h2 className="section-heading" style={{ margin: 0 }}>
+            Staff review
+          </h2>
+          <p className="review-panel-lead">
+            {editable
+              ? 'Edit extracted fields, then approve or reject. Nothing is final until you confirm.'
+              : 'This draft has been closed. Fields are read-only.'}
+          </p>
+        </div>
         <span className={`badge ${workflowClass}`}>{WORKFLOW_STATUS_LABELS[draft.workflowStatus]}</span>
       </div>
 
-      <ul className="meta-list" style={{ marginTop: '0.75rem' }}>
-        <li>
-          <span>Department</span>
-          <strong>{departmentLabel(draft.department)}</strong>
-        </li>
-        <li>
-          <span>Record type</span>
-          <strong>{draft.recordType}</strong>
-        </li>
-        <li>
-          <span>Extraction confidence</span>
-          <strong>{confidenceLabel}</strong>
-        </li>
-        <li>
-          <span>Workflow</span>
-          <strong>{WORKFLOW_STATUS_LABELS[draft.workflowStatus]}</strong>
-        </li>
-      </ul>
+      <dl className="review-summary-grid">
+        <div>
+          <dt>Department</dt>
+          <dd>{departmentLabel(draft.department)}</dd>
+        </div>
+        <div>
+          <dt>Record type</dt>
+          <dd>{draft.recordType}</dd>
+        </div>
+        <div>
+          <dt>Extraction confidence</dt>
+          <dd>
+            {extractionPct != null ? (
+              <span className="confidence-meter">
+                {confidenceLabel}
+                <span className="confidence-meter-track">
+                  <span
+                    className="confidence-meter-fill"
+                    style={{ width: `${extractionPct}%`, display: 'block', height: '100%' }}
+                  />
+                </span>
+              </span>
+            ) : (
+              confidenceLabel
+            )}
+          </dd>
+        </div>
+      </dl>
 
-      {lookups.length > 0 ? (
-        <div style={{ marginTop: '0.85rem' }}>
-          <strong>Business lookup results</strong>
-          <ul className="meta-list" style={{ marginTop: '0.35rem' }}>
-            {lookups.map((row, index) => (
-              <li key={`${row.tool ?? index}-${index}`}>
-                <span>{String(row.tool ?? 'lookup')}</span>
-                <strong>{String(row.status ?? '—')}</strong>
-              </li>
-            ))}
-          </ul>
+      {hasAlerts ? (
+        <div className="review-section">
+          <h3 className="review-section-title review-section-title-alert">Needs your attention</h3>
+          <div className="alert-stack">
+            {missing.length > 0 ? (
+              <div className="warning-box" role="alert">
+                <strong>Missing information</strong>
+                <ul>
+                  {missing.map((field) => (
+                    <li key={field}>{field}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {conflicts.length > 0 ? (
+              <div className="warning-box">
+                <strong>Conflicting information</strong>
+                <ul>
+                  {conflicts.map((row) => (
+                    <li key={row.field}>
+                      {row.field}: {row.values.join(' vs ')}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {questions.length > 0 ? (
+              <div className="warning-box">
+                <strong>Suggested clarification</strong>
+                <ul>
+                  {questions.map((q) => (
+                    <li key={q}>{q}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : null}
 
-      {toolsUsed.length > 0 ? (
-        <p style={{ marginTop: '0.65rem', color: 'var(--muted)', fontSize: '0.9rem' }}>
-          Tools used: {toolsUsed.join(', ')}
-        </p>
-      ) : null}
-
-      {missing.length > 0 ? (
-        <div className="warning-box" role="alert" style={{ marginTop: '0.85rem' }}>
-          <strong>Missing information</strong>
-          <ul>
-            {missing.map((field) => (
-              <li key={field}>{field}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {conflicts.length > 0 ? (
-        <div className="warning-box" style={{ marginTop: '0.65rem' }}>
-          <strong>Conflicting information</strong>
-          <ul>
-            {conflicts.map((row) => (
-              <li key={row.field}>
-                {row.field}: {row.values.join(' vs ')}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {questions.length > 0 ? (
-        <div className="warning-box" style={{ marginTop: '0.65rem' }}>
-          <strong>Clarification questions</strong>
-          <ul>
-            {questions.map((q) => (
-              <li key={q}>{q}</li>
-            ))}
-          </ul>
+      {lookups.length > 0 || toolsUsed.length > 0 ? (
+        <div className="review-section">
+          <h3 className="review-section-title">Business lookups</h3>
+          <div className="info-block">
+            {lookups.length > 0 ? (
+              <ul className="lookup-list">
+                {lookups.map((row, index) => (
+                  <li key={`${String(row.tool ?? index)}-${index}`}>
+                    <span>{String(row.tool ?? 'lookup')}</span>
+                    <strong>{String(row.status ?? '—')}</strong>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {toolsUsed.length > 0 ? <p className="tools-used-line">Tools: {toolsUsed.join(', ')}</p> : null}
+          </div>
         </div>
       ) : null}
 
       {evidence.length > 0 ? (
-        <div style={{ marginTop: '0.85rem' }}>
-          <strong>Evidence</strong>
-          <ul>
+        <div className="review-section">
+          <h3 className="review-section-title">Evidence from message</h3>
+          <ul className="evidence-list">
             {evidence.map((row) => (
               <li key={`${row.field}-${row.quote.slice(0, 24)}`}>
-                <span style={{ color: 'var(--muted)' }}>{row.field}: </span>
-                {row.quote}
+                <span className="evidence-field">{row.field}</span>
+                <blockquote>{row.quote}</blockquote>
               </li>
             ))}
           </ul>
         </div>
       ) : null}
 
-      <div className="field" style={{ marginTop: '0.85rem' }}>
-        <label htmlFor="structured-record">Extracted fields (structured record JSON)</label>
-        <textarea
-          id="structured-record"
-          value={structuredJson}
-          onChange={(e) => setStructuredJson(e.target.value)}
-          disabled={!editable || busy}
-        />
+      <div className="review-section">
+        <h3 className="review-section-title">Structured record</h3>
+        <p className="field-hint">JSON extracted by AI — edit before approval. Invalid JSON cannot be saved.</p>
+        <div className="field" style={{ marginTop: '0.5rem' }}>
+          <label htmlFor="structured-record" className="sr-only">
+            Extracted fields
+          </label>
+          <textarea
+            id="structured-record"
+            className="code-textarea"
+            value={structuredJson}
+            onChange={(e) => setStructuredJson(e.target.value)}
+            disabled={!editable || busy}
+            spellCheck={false}
+          />
+        </div>
       </div>
 
       {editable ? (
-        <div className="field" style={{ marginTop: '0.65rem' }}>
-          <label htmlFor="draft-department">Change department</label>
-          <select
-            id="draft-department"
-            value={department}
-            onChange={(e) => setDepartment(e.target.value as Department)}
-            disabled={busy}
+        <div className="review-section">
+          <button
+            type="button"
+            className="btn btn-ghost advanced-toggle"
+            aria-expanded={showAdvanced}
+            onClick={() => setShowAdvanced((open) => !open)}
           >
-            {departments.map((dept) => (
-              <option key={dept} value={dept}>
-                {departmentLabel(dept)}
-              </option>
-            ))}
-          </select>
+            {showAdvanced ? 'Hide' : 'Show'} routing &amp; clarification options
+          </button>
+          {showAdvanced ? (
+            <div className="advanced-fields">
+              <div className="field">
+                <label htmlFor="draft-department">Route to department</label>
+                <select
+                  id="draft-department"
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value as Department)}
+                  disabled={busy}
+                >
+                  {departments.map((dept) => (
+                    <option key={dept} value={dept}>
+                      {departmentLabel(dept)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="clarification-question">Clarification question for customer</label>
+                <textarea
+                  id="clarification-question"
+                  value={clarification}
+                  onChange={(e) => setClarification(e.target.value)}
+                  disabled={busy}
+                  placeholder="What should the customer confirm?"
+                  rows={3}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="reject-reason">Reject reason (optional)</label>
+                <input
+                  id="reject-reason"
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  disabled={busy}
+                  placeholder="Short note for audit log"
+                />
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
-      {editable ? (
-        <div className="field" style={{ marginTop: '0.65rem' }}>
-          <label htmlFor="clarification-question">Request clarification</label>
-          <textarea
-            id="clarification-question"
-            value={clarification}
-            onChange={(e) => setClarification(e.target.value)}
-            disabled={busy}
-            placeholder="What should the customer confirm?"
-          />
-        </div>
+      {success ? (
+        <p className="success-banner" role="status">
+          {success}
+        </p>
+      ) : null}
+      {error ? (
+        <p className="error-text" role="alert">
+          {error}
+        </p>
       ) : null}
 
-      {editable ? (
-        <div className="field" style={{ marginTop: '0.65rem' }}>
-          <label htmlFor="reject-reason">Reject reason (optional)</label>
-          <input
-            id="reject-reason"
-            value={rejectReason}
-            onChange={(e) => setRejectReason(e.target.value)}
-            disabled={busy}
-          />
-        </div>
-      ) : null}
-
-      {error ? <p className="error-text">{error}</p> : null}
-
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.75rem' }}>
+      <div className="action-bar review-action-bar">
         {editable ? (
           <>
             <button
@@ -232,51 +291,66 @@ export function DraftReviewPanel({ message }: { message: InboxMessageDetail }) {
               className="btn btn-secondary"
               disabled={busy}
               onClick={() =>
-                runAction(async () => {
-                  const structuredRecord = JSON.parse(structuredJson) as StaffDraftPatchBody['structuredRecord'];
+                runAction('Saved field edits.', async () => {
+                  let structuredRecord: StaffDraftPatchBody['structuredRecord'];
+                  try {
+                    structuredRecord = JSON.parse(structuredJson) as StaffDraftPatchBody['structuredRecord'];
+                  } catch {
+                    throw new Error('Structured record is not valid JSON');
+                  }
                   await updateDraftStructuredRecord(message.id, { structuredRecord });
                 })
               }
             >
-              Save field edits
+              Save edits
             </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={busy || department === draft.department}
-              onClick={() => runAction(() => changeDraftDepartment(message.id, department))}
-            >
-              Change department
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={busy || clarification.trim().length < 3}
-              onClick={() =>
-                runAction(async () => {
-                  await requestDraftClarification(message.id, clarification.trim());
-                  setClarification('');
-                })
-              }
-            >
-              Request clarification
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={busy}
-              onClick={() => runAction(() => approveMessage(message.id))}
-            >
-              Approve draft
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
-              disabled={busy}
-              onClick={() => runAction(() => rejectMessage(message.id, rejectReason || undefined))}
-            >
-              Reject draft
-            </button>
+            {showAdvanced ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={busy || department === draft.department}
+                  onClick={() =>
+                    runAction('Department updated.', () => changeDraftDepartment(message.id, department))
+                  }
+                >
+                  Apply department
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={busy || clarification.trim().length < 3}
+                  onClick={() =>
+                    runAction('Clarification requested.', async () => {
+                      await requestDraftClarification(message.id, clarification.trim());
+                      setClarification('');
+                    })
+                  }
+                >
+                  Send clarification
+                </button>
+              </>
+            ) : null}
+            <div className="action-bar-primary">
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={busy}
+                onClick={() =>
+                  runAction('Draft rejected.', () => rejectMessage(message.id, rejectReason || undefined))
+                }
+              >
+                Reject
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() => runAction('Draft approved.', () => approveMessage(message.id))}
+              >
+                Approve draft
+              </button>
+            </div>
           </>
         ) : (
           <span className={`badge ${statusClass(draft.status)}`}>{DRAFT_STATUS_LABELS[draft.status]}</span>

@@ -41,9 +41,9 @@ export function ComposeMessage() {
   }
 
   return (
-    <section className="panel" aria-labelledby="compose-heading">
-      <h2 id="compose-heading" style={{ margin: '0 0 0.75rem', fontSize: '1.05rem' }}>
-        New message
+    <section className="panel compose-panel" aria-labelledby="compose-heading">
+      <h2 id="compose-heading" className="section-heading" style={{ fontSize: '0.95rem' }}>
+        Message content
       </h2>
       <div className="compose-tabs" role="tablist" aria-label="Message type">
         {(
@@ -106,7 +106,7 @@ export function ComposeMessage() {
           </div>
         )}
         {error ? <p className="error-text">{error}</p> : null}
-        <div style={{ marginTop: '0.75rem' }}>
+        <div style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <button type="submit" className="btn btn-primary" disabled={busy}>
             {busy ? 'Submitting…' : 'Submit to inbox'}
           </button>

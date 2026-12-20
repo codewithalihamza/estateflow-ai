@@ -2,13 +2,17 @@ import type { Attachment } from '@estateflow/contracts';
 
 export function AttachmentPreview({ attachments }: { attachments: Attachment[] }) {
   if (attachments.length === 0) {
-    return <p style={{ color: 'var(--muted)', margin: 0 }}>No attachments.</p>;
+    return (
+      <p className="attachment-empty">
+        No files — this message is text-only.
+      </p>
+    );
   }
 
   return (
     <div className="attachment-grid">
       {attachments.map((file) => (
-        <div key={file.id}>
+        <article key={file.id} className="attachment-card">
           {file.kind === 'image' ? (
             <img src={file.downloadUrl} alt="Inbound image attachment" />
           ) : file.kind === 'audio' ? (
@@ -16,25 +20,26 @@ export function AttachmentPreview({ attachments }: { attachments: Attachment[] }
               <a href={file.downloadUrl}>Download audio</a>
             </audio>
           ) : (
-            <a href={file.downloadUrl} download>
+            <a href={file.downloadUrl} download className="btn btn-secondary" style={{ display: 'inline-flex' }}>
               Download document
             </a>
           )}
-          <small style={{ color: 'var(--muted)' }}>
+          <span className="attachment-meta">
             {file.mimeType ?? 'unknown'} ·{' '}
             {file.sizeBytes != null ? `${Math.round(file.sizeBytes / 1024)} KB` : 'size n/a'}
-          </small>
+          </span>
           {file.derivedText ? (
-            <p style={{ fontSize: '0.9rem', marginTop: '0.35rem' }}>
-              <strong>Transcript / OCR (untrusted):</strong> {file.derivedText}
+            <p style={{ fontSize: '0.875rem', marginTop: '0.65rem', lineHeight: 1.45 }}>
+              <strong style={{ color: 'var(--text-secondary)' }}>Transcript / OCR (untrusted):</strong>{' '}
+              {file.derivedText}
             </p>
           ) : null}
           {file.ingestion?.unclearFields?.length ? (
-            <p className="warning-box" style={{ marginTop: '0.35rem', fontSize: '0.85rem' }}>
+            <p className="warning-box" style={{ marginTop: '0.5rem', fontSize: '0.85rem', marginBottom: 0 }}>
               Unclear: {file.ingestion.unclearFields.join(', ')}
             </p>
           ) : null}
-        </div>
+        </article>
       ))}
     </div>
   );

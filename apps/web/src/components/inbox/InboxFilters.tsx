@@ -32,13 +32,21 @@ export function InboxFilters({
       else next.set(key, value);
     }
     startTransition(() => {
-      router.push(`/inbox?${next.toString()}`);
+      router.push(`/inbox/queue?${next.toString()}`);
+    });
+  }
+
+  const hasFilters = Boolean(search || department || draftStatus);
+
+  function clearFilters() {
+    startTransition(() => {
+      router.push('/inbox/queue');
     });
   }
 
   return (
     <form
-      className="filters panel"
+      className={`filters panel ${hasFilters ? 'filters-with-clear' : ''} ${isPending ? 'pending-overlay' : ''}`}
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -49,6 +57,9 @@ export function InboxFilters({
         });
       }}
     >
+      <p className="page-section-title" style={{ gridColumn: '1 / -1', margin: 0 }}>
+        Filter queue
+      </p>
       <div className="field">
         <label htmlFor="search">Search</label>
         <input id="search" name="search" defaultValue={search} placeholder="Plot, name, amount…" />
@@ -73,9 +84,14 @@ export function InboxFilters({
           <option value="rejected">Rejected</option>
         </select>
       </div>
-      <button type="submit" className="btn btn-secondary" disabled={isPending}>
+      <button type="submit" className="btn btn-primary" disabled={isPending}>
         {isPending ? 'Applying…' : 'Apply'}
       </button>
+      {hasFilters ? (
+        <button type="button" className="btn btn-ghost" disabled={isPending} onClick={clearFilters}>
+          Clear
+        </button>
+      ) : null}
     </form>
   );
 }
