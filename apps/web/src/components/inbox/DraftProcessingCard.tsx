@@ -2,11 +2,24 @@
 
 import { WORKFLOW_STATUS_LABELS } from '@/lib/labels';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+
+const AUTO_REFRESH_MS = 4_000;
+const AUTO_REFRESH_MAX = 30;
 
 export function DraftProcessingCard() {
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
+  const [autoAttempts, setAutoAttempts] = useState(0);
+
+  useEffect(() => {
+    if (autoAttempts >= AUTO_REFRESH_MAX) return;
+    const timer = window.setTimeout(() => {
+      router.refresh();
+      setAutoAttempts((n) => n + 1);
+    }, AUTO_REFRESH_MS);
+    return () => window.clearTimeout(timer);
+  }, [autoAttempts, router]);
 
   function onRefresh() {
     setRefreshing(true);
@@ -22,7 +35,8 @@ export function DraftProcessingCard() {
         <div>
           <p className="processing-title">Draft in progress</p>
           <p className="processing-lead">
-            Classification and extraction usually finish within a few seconds. Refresh when the draft is ready.
+            Classification and extraction usually finish within a few seconds. This page refreshes
+            automatically while the draft is being prepared.
           </p>
           <span className="badge badge-processing">{WORKFLOW_STATUS_LABELS.PROCESSING}</span>
           <button

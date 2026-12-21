@@ -29,8 +29,12 @@ export class OneInboxAgentService {
   ) {}
 
   async processInboxMessage(messageId: string) {
-    const row = await prisma.inboxMessage.findUnique({ where: { id: messageId } });
+    const row = await prisma.inboxMessage.findUnique({
+      where: { id: messageId },
+      include: { draftRecord: { select: { id: true } } },
+    });
     if (!row) return;
+    if (row.draftRecord) return;
 
     await prisma.inboxMessage.update({
       where: { id: messageId },
@@ -44,12 +48,48 @@ export class OneInboxAgentService {
       receivedAt: row.receivedAt.toISOString(),
     };
 
-    let extraction: AgentExtractionResult;
     try {
-      extraction = await this.runAgent(normalized);
+      const extraction = await this.extractAndValidate(normalized, messageId);
+      await this.persistDraft(messageId, normalized, extraction);
     } catch (error) {
-      this.logger.warn(`Agent failed for ${messageId}, using fixture runner: ${String(error)}`);
-      extraction = await this.fixtureRunner.run(normalized);
+      this.logger.warn(
+        `Extraction pipeline failed for ${messageId}, using fixture runner: ${String(error)}`,
+      );
+      try {
+        const extraction = await this.extractAndValidate(
+          normalized,
+          messageId,
+          await this.fixtureRunner.run(normalized),
+        );
+        await this.persistDraft(messageId, normalized, extraction, 'fixture-runner');
+      } catch (fallbackError) {
+        this.logger.error(
+          `Fixture fallback failed for ${messageId}: ${String(fallbackError)}`,
+        );
+        await prisma.inboxMessage.update({
+          where: { id: messageId },
+          data: { status: 'received' },
+        });
+        throw fallbackError;
+      }
+    }
+  }
+
+  private async extractAndValidate(
+    normalized: NormalizedInboundMessage,
+    messageId: string,
+    precomputed?: AgentExtractionResult,
+  ): Promise<AgentExtractionResult> {
+    let extraction: AgentExtractionResult;
+    if (precomputed) {
+      extraction = precomputed;
+    } else {
+      try {
+        extraction = await this.runAgent(normalized);
+      } catch (error) {
+        this.logger.warn(`Agent failed for ${messageId}, using fixture runner: ${String(error)}`);
+        extraction = await this.fixtureRunner.run(normalized);
+      }
     }
 
     extraction = enforceAgentExtractionPolicy(
@@ -58,16 +98,30 @@ export class OneInboxAgentService {
         await prisma.attachment.findMany({ where: { inboxMessageId: messageId } }),
       ),
     );
-    AgentExtractionResultSchema.parse(extraction);
+    return AgentExtractionResultSchema.parse(extraction);
+  }
 
+  private async persistDraft(
+    messageId: string,
+    normalized: NormalizedInboundMessage,
+    extraction: AgentExtractionResult,
+    agentModelOverride?: string,
+  ) {
     const slug = agentDepartmentToSlug(extraction.department);
-    const departmentRow = await prisma.department.findUnique({ where: { slug } });
+    let departmentRow = await prisma.department.findUnique({ where: { slug } });
     if (!departmentRow) {
-      await prisma.inboxMessage.update({
-        where: { id: messageId },
-        data: { status: 'received' },
-      });
-      return;
+      this.logger.warn(`Unknown department slug ${slug} for ${messageId}, using fixture department`);
+      const fixture = await this.fixtureRunner.run(normalized);
+      const fixtureSlug = agentDepartmentToSlug(fixture.department);
+      departmentRow = await prisma.department.findUnique({ where: { slug: fixtureSlug } });
+      if (!departmentRow) {
+        throw new Error(`Department row missing for slug ${fixtureSlug}`);
+      }
+      if (fixtureSlug !== slug) {
+        extraction = AgentExtractionResultSchema.parse(
+          enforceAgentExtractionPolicy(sanitizeExtraction(fixture)),
+        );
+      }
     }
 
     const businessLookups = await this.resolveBusinessLookupsForMessage(
@@ -84,7 +138,7 @@ export class OneInboxAgentService {
       businessLookups,
       needsClarification: extraction.needsClarification,
       reviewStatus: extraction.reviewStatus,
-      agentModel: this.activeAgentModel(),
+      agentModel: agentModelOverride ?? this.activeAgentModel(),
     };
 
     await prisma.inboxMessage.update({

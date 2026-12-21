@@ -30,6 +30,7 @@ import {
   assertVoiceMime,
 } from './inbox-upload.validation';
 import { mapInboundListItem, mapInboxDetail, mapAttachmentBase, parseDepartmentSlug } from './inbox.mapper';
+import { inboxNeedsExtraction } from './inbox-extraction-state';
 import { InboxProcessorService } from './inbox.processor';
 
 const messageInclude = {
@@ -83,11 +84,27 @@ export class InboxService {
   }
 
   async getMessage(id: string) {
-    const row = await prisma.inboxMessage.findUnique({
+    let row = await prisma.inboxMessage.findUnique({
       where: { id },
       include: messageInclude,
     });
     if (!row) throw new NotFoundException('Message not found');
+
+    if (
+      inboxNeedsExtraction({
+        status: row.status,
+        hasDraft: Boolean(row.draftRecord),
+        updatedAt: row.updatedAt,
+      })
+    ) {
+      await this.processor.processMessage(id);
+      row = await prisma.inboxMessage.findUnique({
+        where: { id },
+        include: messageInclude,
+      });
+      if (!row) throw new NotFoundException('Message not found');
+    }
+
     const mapped = mapInboxDetail(row, this.apiPublicUrl());
     mapped.attachments = await this.resolveAttachmentUrls(row.attachments);
     return InboxDetailResponseSchema.parse(mapped);

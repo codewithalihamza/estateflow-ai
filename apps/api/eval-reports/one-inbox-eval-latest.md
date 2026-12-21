@@ -1,6 +1,6 @@
 # One Inbox evaluation report
 
-**Generated at:** 2026-12-19T19:01:05.100Z
+**Generated at:** 2026-12-21T15:37:58.270Z
 **Agent backend:** fixture-runner (deterministic eval default)
 **Evaluation mode:** automated (scores below are from deterministic checks only)
 
