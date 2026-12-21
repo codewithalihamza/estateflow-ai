@@ -9,7 +9,7 @@ import {
 } from '@estateflow/contracts';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 
-import type { EstateflowApiClient } from './api-client.js';
+import type { EstateflowApiClient } from '../client/api-client.js';
 
 const BUSINESS_TOOL_SET = new Set<string>(BUSINESS_TOOL_NAMES);
 

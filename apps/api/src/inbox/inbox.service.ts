@@ -20,7 +20,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { StaffContextService } from '../auth/staff-context.service';
-import { apiEnv } from '../env';
+import { apiEnv } from '../config/env';
 import { InboxStorageService } from '../storage/inbox-storage.service';
 import { DraftApprovalService } from './draft-approval.service';
 import { loadDraftPayload, mergePayloadUpdate, normalizeDraftForApproval } from './draft-payload';
@@ -28,7 +28,7 @@ import {
   assertImageMime,
   assertUploadSize,
   assertVoiceMime,
-} from './inbox-upload.validation';
+} from './validation/inbox-upload.validation';
 import { mapInboundListItem, mapInboxDetail, mapAttachmentBase, parseDepartmentSlug } from './inbox.mapper';
 import { inboxNeedsExtraction } from './inbox-extraction-state';
 import { InboxProcessorService } from './inbox.processor';

@@ -148,8 +148,3 @@ export function mapInboxDetail(
       : undefined,
   };
 }
-
-/** @deprecated use legacyOrPayloadExtracted from draft-payload */
-export function mergeDraftExtracted(value: unknown): Record<string, unknown> {
-  return legacyOrPayloadExtracted(value);
-}

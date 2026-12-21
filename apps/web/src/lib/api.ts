@@ -13,7 +13,7 @@ import {
   type StaffDraftPatchBody,
 } from '@estateflow/contracts';
 
-import { env } from '@/env';
+import { env } from '@/config/env';
 
 const base = env.NEXT_PUBLIC_API_URL.replace(/\/$/, '');
 

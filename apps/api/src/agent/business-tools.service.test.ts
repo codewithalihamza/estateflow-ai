@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { prisma } from '@estateflow/db';
 
-import { ASSIGNMENT_EVAL_MESSAGES } from './assignment-messages.fixtures';
+import { ASSIGNMENT_EVAL_MESSAGES } from './eval/one-inbox-eval-dataset.fixtures';
 import { runAssignmentLookups } from './agent-lookup-orchestrator';
 import { BusinessToolsService } from './business-tools.service';
 

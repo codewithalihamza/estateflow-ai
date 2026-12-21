@@ -4,12 +4,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { prisma } from '@estateflow/db';
 
-import { ASSIGNMENT_EVAL_MESSAGES } from './assignment-messages.fixtures';
+import { ASSIGNMENT_EVAL_MESSAGES } from './eval/one-inbox-eval-dataset.fixtures';
 import { BusinessToolsService } from './business-tools.service';
-import { FixtureAgentRunner } from './fixture-agent.runner';
 import { OneInboxAgentService, sanitizeExtraction } from './one-inbox-agent.service';
-import { GeminiAgentRunner } from './gemini-agent.runner';
-import { OpenAiAgentRunner } from './openai-agent.runner';
+import { FixtureAgentRunner } from './runners/fixture-agent.runner';
+import { GeminiAgentRunner } from './runners/gemini-agent.runner';
+import { OpenAiAgentRunner } from './runners/openai-agent.runner';
 
 const hasDatabase = Boolean(process.env.DATABASE_URL);
 

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
-import { apiEnv } from '../env';
+import { apiEnv } from '../config/env';
 
 export type StoredObject = {
   bucket: string | null;

@@ -1,5 +1,6 @@
 import {
   AgentExtractionResultSchema,
+  READONLY_BUSINESS_TOOL_DECLARATIONS,
   type AgentExtractionResult,
   type NormalizedInboundMessage,
 } from '@estateflow/contracts';
@@ -7,11 +8,16 @@ import { Injectable } from '@nestjs/common';
 import OpenAI from 'openai';
 import { zodResponseFormat } from 'openai/helpers/zod';
 
-import { apiEnv } from '../env';
-import { ONE_INBOX_SYSTEM_PROMPT } from './agent-prompt';
-import { formatUntrustedInboundUserTurn } from './inbound-content';
-import { BusinessToolsService } from './business-tools.service';
-import { READONLY_BUSINESS_TOOLS } from './openai-tool-definitions';
+import { apiEnv } from '../../config/env';
+import { ONE_INBOX_SYSTEM_PROMPT } from '../agent-prompt';
+import { BusinessToolsService } from '../business-tools.service';
+import { formatUntrustedInboundUserTurn } from '../inbound-content';
+
+const READONLY_BUSINESS_TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] =
+  READONLY_BUSINESS_TOOL_DECLARATIONS.map((tool) => ({
+    type: 'function',
+    function: tool,
+  }));
 
 const MAX_TOOL_TURNS = 8;
 

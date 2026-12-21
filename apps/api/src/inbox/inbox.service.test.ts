@@ -3,12 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '@estateflow/db';
 
 import { BusinessToolsService } from '../agent/business-tools.service';
-import { FixtureAgentRunner } from '../agent/fixture-agent.runner';
 import { OneInboxAgentService } from '../agent/one-inbox-agent.service';
-import { GeminiAgentRunner } from '../agent/gemini-agent.runner';
-import { OpenAiAgentRunner } from '../agent/openai-agent.runner';
+import { FixtureAgentRunner } from '../agent/runners/fixture-agent.runner';
+import { GeminiAgentRunner } from '../agent/runners/gemini-agent.runner';
+import { OpenAiAgentRunner } from '../agent/runners/openai-agent.runner';
 import { StaffContextService } from '../auth/staff-context.service';
-import { MediaIngestionService } from './media-ingestion.service';
+import { MediaIngestionService } from './media/media-ingestion.service';
 import { InboxStorageService } from '../storage/inbox-storage.service';
 import { DraftApprovalService } from './draft-approval.service';
 import { InboxProcessorService } from './inbox.processor';

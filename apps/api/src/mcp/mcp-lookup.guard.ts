@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
-import { apiEnv } from '../env';
+import { apiEnv } from '../config/env';
 
 const MCP_API_KEY_HEADER = 'x-mcp-api-key';
 

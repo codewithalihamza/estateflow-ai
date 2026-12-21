@@ -9,7 +9,7 @@ import { runOneInboxEval } from './eval-runner';
 import { ONE_INBOX_EVAL_DATASET } from './one-inbox-eval-dataset.fixtures';
 
 const hasDatabase = Boolean(process.env.DATABASE_URL);
-const evalReportDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'eval-reports');
+const evalReportDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'eval-reports');
 
 describe('One Inbox evaluation dataset', () => {
   it('defines 12 cases including five assignment originals', () => {

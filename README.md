@@ -12,6 +12,47 @@ Intelligent real-estate inbox: text, voice notes, images, bank SMS, and email ar
 | `packages/contracts` | Shared Zod schemas and API types |
 | `packages/db` | Prisma schema, migrations, seeds, business lookups |
 
+### App source layout
+
+**`apps/api/src`** — feature modules + shared config:
+
+```text
+config/          # env (Zod)
+app/             # AppModule, health
+auth/            # staff context / RBAC
+lookup/          # REST business lookups
+files/           # local upload serving
+storage/         # Supabase / disk attachments
+inbox/           # queue, drafts, approvals, processor
+  media/         # voice/OCR ingestion
+  validation/    # upload MIME/size checks
+agent/           # extraction orchestration + business tools
+  runners/       # OpenAI, Gemini, fixture
+  guards/        # output + tool-arg safety
+  eval/          # accuracy dataset + eval runner
+mcp/             # MCP HTTP bridge for tools
+```
+
+**`apps/web/src`** — App Router + UI:
+
+```text
+app/             # routes ((staff) inbox, queue, review)
+components/
+  layout/        # shell, nav
+  inbox/         # list, compose, draft review
+config/          # public env
+lib/             # API client, labels, formatters
+```
+
+**`apps/mcp/src`** — stdio MCP server:
+
+```text
+config/          # API URL + MCP key
+client/          # Nest API HTTP client
+tools/           # tool registry + handlers
+index.ts         # server entry
+```
+
 ### Departments
 
 1. Sales  
@@ -159,7 +200,7 @@ Lookup API (after seed): `GET /lookups/plots/A-118`, `GET /lookups/dues/plot/B-1
 
 ## One Inbox evaluation (12-case dataset)
 
-Dataset: `apps/api/src/agent/one-inbox-eval-dataset.fixtures.ts` (five assignment originals + seven additional scenarios).
+Dataset: `apps/api/src/agent/eval/one-inbox-eval-dataset.fixtures.ts` (five assignment originals + seven additional scenarios).
 
 Run against seeded Supabase data with the deterministic fixture-runner pipeline (default) and write a markdown report:
 

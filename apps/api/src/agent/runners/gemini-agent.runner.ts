@@ -6,10 +6,10 @@ import {
 import { GoogleGenerativeAI, SchemaType, type FunctionDeclaration } from '@google/generative-ai';
 import { Injectable } from '@nestjs/common';
 
-import { apiEnv } from '../env';
-import { ONE_INBOX_SYSTEM_PROMPT } from './agent-prompt';
-import { formatUntrustedInboundUserTurn } from './inbound-content';
-import { BusinessToolsService } from './business-tools.service';
+import { apiEnv } from '../../config/env';
+import { ONE_INBOX_SYSTEM_PROMPT } from '../agent-prompt';
+import { BusinessToolsService } from '../business-tools.service';
+import { formatUntrustedInboundUserTurn } from '../inbound-content';
 import { READONLY_BUSINESS_TOOL_DECLARATIONS } from '@estateflow/contracts';
 
 const MAX_TOOL_TURNS = 8;

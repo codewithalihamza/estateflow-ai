@@ -2,7 +2,7 @@ import { type Department } from '@estateflow/contracts';
 import { prisma } from '@estateflow/db';
 import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 
-import { apiEnv } from '../env';
+import { apiEnv } from '../config/env';
 
 export type StaffPrincipal = {
   id: string;

@@ -8,7 +8,7 @@
  * Run:
  *   pnpm --filter @estateflow/mcp demo
  */
-import { EstateflowApiClient } from '../src/api-client.js';
+import { EstateflowApiClient } from '../src/client/api-client.js';
 
 async function main() {
   const api = new EstateflowApiClient();

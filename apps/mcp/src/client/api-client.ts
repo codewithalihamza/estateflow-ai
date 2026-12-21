@@ -4,7 +4,7 @@ import {
   type BusinessToolResponse,
 } from '@estateflow/contracts';
 
-import { env } from './env.js';
+import { env } from '../config/env.js';
 
 const MCP_API_KEY_HEADER = 'x-mcp-api-key';
 

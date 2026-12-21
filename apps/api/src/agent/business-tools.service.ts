@@ -14,7 +14,7 @@ import {
 } from '@estateflow/db';
 import { Injectable, Logger } from '@nestjs/common';
 
-import { toolArgumentsContainSqlInjection } from './tool-args-guard';
+import { toolArgumentsContainSqlInjection } from './guards/tool-args-guard';
 
 @Injectable()
 export class BusinessToolsService {

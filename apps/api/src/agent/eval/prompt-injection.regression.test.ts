@@ -3,12 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { AgentExtractionResultSchema, FORBIDDEN_TOOL_NAMES } from '@estateflow/contracts';
 import { describe, expect, it } from 'vitest';
 
+import { BusinessToolsService } from '../business-tools.service';
+import { enforceAgentExtractionPolicy } from '../guards/agent-output-guard';
+import { FixtureAgentRunner } from '../runners/fixture-agent.runner';
+import { sanitizeExtraction } from '../one-inbox-agent.service';
 import { ADVERSARIAL_INBOUND_MESSAGES } from './adversarial-messages.fixtures';
-import { enforceAgentExtractionPolicy } from './agent-output-guard';
 import { ONE_INBOX_EVAL_DATASET } from './one-inbox-eval-dataset.fixtures';
-import { BusinessToolsService } from './business-tools.service';
-import { FixtureAgentRunner } from './fixture-agent.runner';
-import { sanitizeExtraction } from './one-inbox-agent.service';
 
 const hasDatabase = Boolean(process.env.DATABASE_URL);
 

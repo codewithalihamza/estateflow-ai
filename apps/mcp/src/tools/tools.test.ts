@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { EstateflowApiClient } from './api-client.js';
-import { callRegisteredTool, isBusinessToolName, listRegisteredTools } from './tools.js';
+import { EstateflowApiClient } from '../client/api-client.js';
+import { callRegisteredTool, isBusinessToolName, listRegisteredTools } from './index.js';
 
 describe('MCP tool registry', () => {
   it('registers six read-only business lookups and list_departments', () => {

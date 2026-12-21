@@ -9,8 +9,8 @@ import OpenAI from 'openai';
 import { toFile } from 'openai/uploads';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
-import { apiEnv } from '../env';
-import { InboxStorageService, type StoredObject } from '../storage/inbox-storage.service';
+import { apiEnv } from '../../config/env';
+import { InboxStorageService, type StoredObject } from '../../storage/inbox-storage.service';
 import {
   FIXTURE_RECEIPT_OCR,
   FIXTURE_ROMAN_URDU_VOICE_TRANSCRIPT,

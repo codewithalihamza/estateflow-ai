@@ -6,8 +6,8 @@ import { config as loadEnv } from 'dotenv';
 
 loadEnv({ path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../.env') });
 
-import { formatEvalReportMarkdown } from '../src/agent/eval-report.js';
-import { runOneInboxEval } from '../src/agent/eval-runner.js';
+import { formatEvalReportMarkdown } from '../src/agent/eval/eval-report.js';
+import { runOneInboxEval } from '../src/agent/eval/eval-runner.js';
 
 async function main() {
   const summary = await runOneInboxEval();

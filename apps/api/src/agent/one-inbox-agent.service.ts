@@ -9,13 +9,13 @@ import { prisma } from '@estateflow/db';
 import type { Prisma } from '@prisma/client';
 import { Injectable, Logger } from '@nestjs/common';
 
-import { apiEnv } from '../env';
+import { apiEnv } from '../config/env';
 import { runAssignmentLookups } from './agent-lookup-orchestrator';
 import { BusinessToolsService } from './business-tools.service';
-import { FixtureAgentRunner } from './fixture-agent.runner';
-import { GeminiAgentRunner } from './gemini-agent.runner';
-import { enforceAgentExtractionPolicy } from './agent-output-guard';
-import { OpenAiAgentRunner } from './openai-agent.runner';
+import { enforceAgentExtractionPolicy } from './guards/agent-output-guard';
+import { FixtureAgentRunner } from './runners/fixture-agent.runner';
+import { GeminiAgentRunner } from './runners/gemini-agent.runner';
+import { OpenAiAgentRunner } from './runners/openai-agent.runner';
 
 @Injectable()
 export class OneInboxAgentService {

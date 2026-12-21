@@ -7,8 +7,8 @@ import {
 } from '@estateflow/contracts';
 import { Injectable } from '@nestjs/common';
 
-import { runAssignmentLookups } from './agent-lookup-orchestrator';
-import { BusinessToolsService } from './business-tools.service';
+import { runAssignmentLookups } from '../agent-lookup-orchestrator';
+import { BusinessToolsService } from '../business-tools.service';
 
 @Injectable()
 export class FixtureAgentRunner {

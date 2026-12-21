@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 import { OneInboxAgentService } from '../agent/one-inbox-agent.service';
-import { MediaIngestionService } from './media-ingestion.service';
+import { MediaIngestionService } from './media/media-ingestion.service';
 
 @Injectable()
 export class InboxProcessorService {

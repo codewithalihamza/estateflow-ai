@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Res } from '@nestjs/common';
 import type { Response } from 'express';
 
-import { InboxStorageService } from './storage/inbox-storage.service';
+import { InboxStorageService } from '../storage/inbox-storage.service';
 
 @Controller('files')
 export class FilesController {

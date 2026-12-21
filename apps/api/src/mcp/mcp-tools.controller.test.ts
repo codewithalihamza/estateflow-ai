@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { prisma } from '@estateflow/db';
 
 import { BusinessToolsService } from '../agent/business-tools.service';
-import { apiEnv } from '../env';
+import { apiEnv } from '../config/env';
 import { McpLookupGuard } from './mcp-lookup.guard';
 import { McpToolsController } from './mcp-tools.controller';
 

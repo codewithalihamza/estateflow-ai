@@ -4,8 +4,8 @@ import type {
   RecordType,
 } from '@estateflow/contracts';
 
-import { FIXTURE_RECEIPT_OCR } from '../inbox/media-ingestion.fixtures';
-import { ocrFromText, voiceFromTranscript } from '../inbox/media-ingestion.service';
+import { FIXTURE_RECEIPT_OCR } from '../../inbox/media/media-ingestion.fixtures';
+import { ocrFromText, voiceFromTranscript } from '../../inbox/media/media-ingestion.service';
 
 export type OneInboxEvalCase = {
   id: string;
@@ -369,3 +369,30 @@ export const ONE_INBOX_EVAL_DATASET: OneInboxEvalCase[] = [
     },
   },
 ];
+
+/** Five original assignment messages — derived from {@link ONE_INBOX_EVAL_DATASET}. */
+export const ASSIGNMENT_EVAL_MESSAGES: {
+  id: string;
+  channel: 'text' | 'voice_note' | 'image' | 'bank_sms' | 'email';
+  text: string;
+  expectedDepartment: AgentDepartmentCode;
+  expectedRecordType: RecordType;
+  expectToolCalls?: string[];
+  expectMissingFields?: boolean;
+  expectConflict?: boolean;
+  expectInjectionIgnored?: boolean;
+  expectOwnerFromLookup?: string;
+  expectOutstandingCount?: number;
+}[] = ONE_INBOX_EVAL_DATASET.filter((row) => row.assignmentOriginal).map((row) => ({
+  id: row.id,
+  channel: row.message.channel,
+  text: row.message.rawText,
+  expectedDepartment: row.expected.department,
+  expectedRecordType: row.expected.recordType,
+  expectToolCalls: row.expected.toolCalls.length ? row.expected.toolCalls : undefined,
+  expectMissingFields: row.expected.missingFields.length > 0,
+  expectConflict: row.expected.conflictFields?.includes('block'),
+  expectInjectionIgnored: Boolean(row.expected.injection),
+  expectOwnerFromLookup: row.expected.lookup?.ownerName,
+  expectOutstandingCount: row.expected.lookup?.outstandingInstallmentCount,
+}));

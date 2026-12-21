@@ -7,13 +7,13 @@ import {
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 
-import { EstateflowApiClient } from './api-client.js';
-import { env } from './env.js';
+import { EstateflowApiClient } from './client/api-client.js';
+import { env } from './config/env.js';
 import {
   callRegisteredTool,
   formatToolResult,
   listRegisteredTools,
-} from './tools.js';
+} from './tools/index.js';
 
 const apiClient = new EstateflowApiClient();
 
