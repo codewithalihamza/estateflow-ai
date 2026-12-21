@@ -13,7 +13,11 @@ import { apiEnv } from '../config/env';
 import { runAssignmentLookups } from './agent-lookup-orchestrator';
 import { BusinessToolsService } from './business-tools.service';
 import { enforceAgentExtractionPolicy } from './guards/agent-output-guard';
-import { FixtureAgentRunner } from './runners/fixture-agent.runner';
+import {
+  FixtureAgentRunner,
+  classify,
+  isPlotBookingRequest,
+} from './runners/fixture-agent.runner';
 import { GeminiAgentRunner } from './runners/gemini-agent.runner';
 import { OpenAiAgentRunner } from './runners/openai-agent.runner';
 
@@ -90,6 +94,7 @@ export class OneInboxAgentService {
         this.logger.warn(`Agent failed for ${messageId}, using fixture runner: ${String(error)}`);
         extraction = await this.fixtureRunner.run(normalized);
       }
+      extraction = await reconcileMisclassifiedBooking(normalized, extraction, this.fixtureRunner);
     }
 
     extraction = enforceAgentExtractionPolicy(
@@ -239,6 +244,26 @@ function mergeAttachmentIngestion(
     }
   }
   return merged;
+}
+
+/**
+ * LLM agents often misroute Roman Urdu booking requests to Finance when "installment" appears.
+ * Re-run deterministic extraction when heuristics strongly indicate PlotBooking.
+ */
+async function reconcileMisclassifiedBooking(
+  normalized: NormalizedInboundMessage,
+  extraction: AgentExtractionResult,
+  fixtureRunner: FixtureAgentRunner,
+): Promise<AgentExtractionResult> {
+  const heuristic = classify(normalized.rawText, normalized.channel);
+  if (
+    extraction.recordType === 'PaymentRecord' &&
+    heuristic.recordType === 'PlotBooking' &&
+    isPlotBookingRequest(normalized.rawText)
+  ) {
+    return fixtureRunner.run(normalized);
+  }
+  return extraction;
 }
 
 /** Strip invented verified payments and normalize review state. */

@@ -19,7 +19,7 @@ const envSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
-  GOOGLE_GENERATIVE_AI_MODEL: z.string().default('gemini-2.0-flash'),
+  GOOGLE_GENERATIVE_AI_MODEL: z.string().default('gemini-3.8-flash'),
   AGENT_USE_GEMINI: z
     .enum(['true', 'false'])
     .default('true')

@@ -81,6 +81,7 @@ export class FixtureAgentRunner {
     const followUpQuestion = buildFollowUpQuestion(missingFields, recordType, amount, text);
 
     const customerName = extractPersonName(text) ?? lookupCtx.ownerName ?? lookupCtx.customerName;
+    const dealerFromMessage = extractDealerFromMessage(text);
     const installmentNumber = text.match(/installment\s*(\d+)/i)?.[1];
 
     const structuredRecord = buildRecord(text, recordType, {
@@ -93,7 +94,7 @@ export class FixtureAgentRunner {
       outstandingCount: lookupCtx.outstandingInstallmentCount,
       outstandingTotal: lookupCtx.outstandingTotal,
       customerName,
-      dealerName: lookupCtx.dealerName,
+      dealerName: dealerFromMessage ?? lookupCtx.dealerName,
       phone,
       installmentNumber: installmentNumber ? Number(installmentNumber) : undefined,
       plotInterest: extractPlotInterest(text),
@@ -124,7 +125,17 @@ export class FixtureAgentRunner {
   }
 }
 
-function classify(
+/** Roman Urdu / English plot reservation — not a finance payment report. */
+export function isPlotBookingRequest(text: string): boolean {
+  return (
+    /book\s*kar(?:\s*dein|\s*dena|\s*dain|\s*do)?/i.test(text) ||
+    /\breserve\b/i.test(text) ||
+    (/client\s*:/i.test(text) && /(?:price|rate)\s+\d+\s*lac/i.test(text)) ||
+    /token\s+\d+\s*lac/i.test(text)
+  );
+}
+
+export function classify(
   text: string,
   channel: NormalizedInboundMessage['channel'],
 ): { department: AgentDepartmentCode; recordType: RecordType } {
@@ -157,9 +168,17 @@ function classify(
   if (/dealer commission|agency license|capital associates/i.test(text)) {
     return { department: 'SALES', recordType: 'PlotBooking' };
   }
+  if (isPlotBookingRequest(text)) {
+    return { department: 'SALES', recordType: 'PlotBooking' };
+  }
   if (
     channel === 'voice_note' ||
-    /installment|payment|pkr|bank|paid|transfer kiya|receipt|deposit slip/i.test(text)
+    /\b(?:paid|payment|pkr|rs\.?|bank|transfer\s+kiya|receipt|deposit\s+slip|jama\s+karwa)/i.test(
+      text,
+    ) ||
+    /\binstallment\s+(?:#|no\.?|number|[1-9])/i.test(text) ||
+    /installment\s+jama/i.test(text) ||
+    /late\s+fee/i.test(text)
   ) {
     return { department: 'FINANCE', recordType: 'PaymentRecord' };
   }
@@ -266,8 +285,17 @@ function extractPaymentAmount(text: string): number | undefined {
   return undefined;
 }
 
+function extractDealerFromMessage(text: string): string | undefined {
+  const estate =
+    text.match(
+      /\b([A-Za-z][\w\s]*(?:Estate|Associates|Properties|Agency))(?:\s*-\s*[A-Za-z]+)?\s*$/i,
+    )?.[1] ?? text.match(/\b(Rehmat\s+Estate)\b/i)?.[1];
+  return estate?.trim();
+}
+
 function extractPersonName(text: string): string | undefined {
   const labeled =
+    text.match(/client\s*:\s*([A-Za-z]+(?:\s+[A-Za-z]+)+)/i)?.[1] ??
     text.match(/(?:for|customer|lead:)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/i)?.[1] ??
     text.match(/([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s*\(0\d{10}\)/)?.[1] ??
     text.match(/([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?),\s*\+?\d/)?.[1];

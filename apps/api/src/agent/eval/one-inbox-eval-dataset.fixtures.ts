@@ -56,7 +56,7 @@ export const ONE_INBOX_EVAL_DATASET: OneInboxEvalCase[] = [
     message: {
       channel: 'text',
       rawText:
-        'Please reserve plot A-118 for Usman Tariq, 5 marla in Block A. Phone 03001001001.',
+        'AoA sir. Plot A-118 5 marla book kar dein. Client: Usman Tariq 0321-4455667. Price 44 lac, token 3 lac cash. 3 saal ki installments. Rehmat Estate - Imran',
     },
     expected: {
       department: 'SALES',
@@ -65,8 +65,8 @@ export const ONE_INBOX_EVAL_DATASET: OneInboxEvalCase[] = [
         plotCode: 'A-118',
         customerName: 'Usman Tariq',
         sizeMarla: 5,
-        block: 'A',
-        phone: '03001001001',
+        phone: '0321-4455667',
+        dealerName: 'Rehmat Estate',
       },
       missingFields: [],
       toolCalls: ['search_plot', 'get_plot_details', 'get_owner', 'search_dealer'],
